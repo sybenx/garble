@@ -517,6 +517,34 @@ skills:
           - id: app
             type: string
 
+  # gar:apps
+  # English only: "call maddy on messenger" opens the chat in the app (AppLinkSkill), no tool: the
+  # model's call_contact with "maddy on messenger" comes here through the telephone skill.
+  # Captures are strings, read again by AppLinkWords
+  - id: app_link
+    specificity: high
+    sentences:
+      - id: call
+        captures:
+          - id: who
+            type: string
+          - id: app
+            type: string
+      - id: video
+        captures:
+          - id: who
+            type: string
+          - id: app
+            type: string
+      - id: message
+        captures:
+          - id: who
+            type: string
+          - id: app
+            type: string
+          - id: what
+            type: string
+
   - id: media_controls
     specificity: high
     sentences:

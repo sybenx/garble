@@ -22,10 +22,12 @@ import org.stypox.dicio.util.checkPermissions
  * per intent from the activity's intent and from each new one. Composed by the navigation, not
  * by the home screen, so a hand-off is answered whatever screen the activity was left on:
  * `cc.aaro.gar.extra.PERMISSIONS` asks for those permissions and tells the sheet's waiting turn
- * the result; `cc.aaro.gar.extra.TYPE` calls [onType] (back to the home screen, text field open).
+ * the result; `cc.aaro.gar.extra.TYPE` calls [onType] (back to the home screen, text field open);
+ * `cc.aaro.gar.extra.SCREEN` calls [onScreen] with the settings screen to show (gar:apps, the
+ * "Open Linked apps" button).
  */
 @Composable
-fun GarAppHandOffs(onType: () -> Unit) {
+fun GarAppHandOffs(onType: () -> Unit, onScreen: (String) -> Unit = {}) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val context = LocalContext.current
     // a second launcher: Dicio's feeds a channel that only the evaluator's requester receives from
@@ -39,6 +41,10 @@ fun GarAppHandOffs(onType: () -> Unit) {
         if (intent.hasExtra(EXTRA_TYPE)) {
             intent.removeExtra(EXTRA_TYPE)
             onType()
+        }
+        intent.getStringExtra(EXTRA_SCREEN)?.let {
+            intent.removeExtra(EXTRA_SCREEN)
+            onScreen(it)
         }
         val permissions = intent.getStringArrayExtra(EXTRA_PERMISSIONS) ?: return
         intent.removeExtra(EXTRA_PERMISSIONS)
@@ -66,3 +72,4 @@ fun GarAppHandOffs(onType: () -> Unit) {
 // copies of GarSheet.EXTRA_TYPE and GarSheet.EXTRA_PERMISSIONS (spec: no compile dependency)
 private const val EXTRA_TYPE = "cc.aaro.gar.extra.TYPE"
 private const val EXTRA_PERMISSIONS = "cc.aaro.gar.extra.PERMISSIONS"
+private const val EXTRA_SCREEN = org.stypox.dicio.skills.app_link.EXTRA_SCREEN

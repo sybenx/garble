@@ -131,6 +131,8 @@ class VoiceRecord(
         val tokens: Int,
         val filter: String,
         val filterReason: String?,
+        /** A correction of the text (`GarCallMishear.FIX_CALL`), null for none. */
+        val fix: String? = null,
     )
 
     data class Candidate(val skill: String, val score: Float)
@@ -241,6 +243,7 @@ class VoiceRecord(
                 put("tokens", t.tokens)
                 put("filter", t.filter)
                 t.filterReason?.let { put("filter_reason", it) }
+                t.fix?.let { put("fix", it) }
             }
         }
         wav?.let { put("wav", it) }

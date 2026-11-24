@@ -51,7 +51,7 @@ object GarSheet {
      */
     val LEAVES_GAR: Set<String> = setOf(
         "navigation", "open", "camera", "website", "song", "places", "telephone", "email", "sms",
-        "calendar", "notes", "media_play", "messages",
+        "calendar", "notes", "media_play", "messages", "app_link",
     )
 
     /** Activity extra: open the home screen's text field. */

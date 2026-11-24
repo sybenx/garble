@@ -6,7 +6,11 @@ import org.dicio.skill.skill.InteractionPlan
 import org.dicio.skill.skill.Skill
 import org.dicio.skill.skill.SkillOutput
 import org.stypox.dicio.gar.call.GarLockedOutput
+import org.stypox.dicio.gar.apps.AndroidAppLinks
+import org.stypox.dicio.gar.apps.AppAction
+import org.stypox.dicio.gar.apps.AppLinkAccess
 import org.stypox.dicio.gar.call.normalizeAnswer
+import org.stypox.dicio.skills.app_link.AppLinkRoutes
 
 /**
  * The way from a command to a sent text: find the recipient, ask for what is missing, then show
@@ -24,6 +28,7 @@ import org.stypox.dicio.gar.call.normalizeAnswer
  * match on the lock screen (wake word) and the skill shows contacts and can send
  * @param sendTimeoutMs how long a spoken "send it" waits for the network's report
  * @param ownContact who "myself" is ("text myself", see [OwnContact])
+ * @param appLinks the links of "text maddy on messenger" (gar:apps, [AppLinkRoutes])
  */
 class SmsFlow(
     private val findRecipient: (SkillContext, String, Boolean) -> Pair<RecipientChoice, String?> =
@@ -36,13 +41,16 @@ class SmsFlow(
     },
     val sendTimeoutMs: Long = SEND_TIMEOUT_MS,
     private val ownContact: (SkillContext) -> OwnContact = { OwnContact.of(it) },
+    private val appLinks: (SkillContext) -> AppLinkAccess = { AndroidAppLinks.of(it) },
 ) {
     /** @param who the recipient as said, [what] the message as said; either may be missing */
     suspend fun start(ctx: SkillContext, who: String?, what: String?): SkillOutput =
         if (isDeviceLocked(ctx)) {
             GarLockedOutput() // "Unlock your phone first."
         } else {
-            withSpokenRecipient(ctx, who, SmsMessage.assemble(what), nested = false)
+            // gar:apps: "maddy on messenger" opens Maddy's chat in Messenger, no text is sent
+            who?.let { AppLinkRoutes.forContact(ctx, it, AppAction.MESSAGE, what, appLinks) }
+                ?: withSpokenRecipient(ctx, who, SmsMessage.assemble(what), nested = false)
         }
 
     /**

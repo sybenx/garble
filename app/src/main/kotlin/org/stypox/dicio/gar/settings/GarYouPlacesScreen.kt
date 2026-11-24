@@ -50,8 +50,9 @@ fun GarAboutItem(onClick: () -> Unit) {
 
 /**
  * GAR. "You and places": who the user is ("text myself", "call me", the first name in Whisper's
- * hint), home and work ("take me home"), and getting there: the maps app and looking addresses
- * up online (gar:places).
+ * hint), the people GAR opens chats with in other apps ("call Maddy on Messenger", gar:apps),
+ * home and work ("take me home"), and getting there: the maps app and looking addresses up online
+ * (gar:places).
  */
 @Composable
 fun GarYouPlacesScreen(
@@ -70,6 +71,8 @@ fun GarYouPlacesScreen(
         LazyColumn(Modifier.padding(it)) {
             item { SettingsCategoryTitle(stringResource(R.string.gar_you_section_title), topPadding = 4.dp) }
             item { GarYouSetting(viewModel) }
+            // its own "Linked apps" header
+            item { GarLinkedAppsSetting() }
             // its own "Home and work" header
             item { GarPlacesSetting() }
             // its own "Getting around" header

@@ -112,6 +112,10 @@ class SkillHandler @Inject constructor(
         org.stypox.dicio.skills.calls.CallLogInfo,
         org.stypox.dicio.skills.calls.CallControlInfo,
 
+        // gar:apps (English only: "call maddy on messenger" opens the chat; it scores worst
+        // unless the input names an app it knows after the name, or is a video call)
+        org.stypox.dicio.skills.app_link.AppLinkInfo,
+
         // gar:messages (English only; each scores worst unless the input is about messages or
         // says email)
         org.stypox.dicio.skills.messages.MessagesInfo,

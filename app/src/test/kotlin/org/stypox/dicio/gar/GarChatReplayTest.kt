@@ -294,6 +294,29 @@ class GarChatReplayTest : StringSpec({
         phone.router.routed.shouldBeEmpty()
     }
 
+    "on facebook after should I call Maddy goes to Messenger, not could you repeat" { // gar:apps
+        val phone = ChatPhone()
+        val yesNo = Sentences.UtilYesNo["en"]!!
+        phone.show(org.stypox.dicio.skills.telephone.ConfirmCallOutput("Maddy Smith", "+1 555 0100", yesNo))
+        val match = phone.match("on facebook")
+        val switch = match.skill.shouldBeInstanceOf<org.stypox.dicio.skills.app_link.AppSwitchSkill>()
+        match.inputData shouldBe org.stypox.dicio.gar.apps.LinkedApps.MESSENGER
+        // yes is still the yes of the call, and a yes with an app is the app
+        phone.match("yes").skill.shouldBeInstanceOf<org.stypox.dicio.util.RecognizeYesNoSkill>()
+        phone.match("yes on facebook").skill
+            .shouldBeInstanceOf<org.stypox.dicio.skills.app_link.AppSwitchSkill>()
+        (phone.match("no, not on facebook").skill is org.stypox.dicio.skills.app_link.AppSwitchSkill) shouldBe false
+
+        val links = org.stypox.dicio.gar.apps.FakeAppLinks(entries = listOf(org.stypox.dicio.gar.apps.MADDY))
+        val output = org.stypox.dicio.skills.app_link.AppSwitchSkill("Maddy Smith") { links }
+            .generateOutput(FakeSkillContext(), org.stypox.dicio.gar.apps.LinkedApps.MESSENGER)
+        phone.show(output).shouldBeInstanceOf<GarFollowUpOutput>().output
+            .shouldBeInstanceOf<org.stypox.dicio.skills.app_link.AppLinkOutput>().result
+            .shouldBeInstanceOf<org.stypox.dicio.gar.apps.AppLinkResult.Opened>()
+        switch.correspondingSkillInfo.id shouldBe "app_link"
+        phone.router.routed.shouldBeEmpty()
+    }
+
     "where's my battery gets the battery level" {
         for (input in listOf("where's my battery", "where is my battery", "what's my battery")) {
             withClue(input) {

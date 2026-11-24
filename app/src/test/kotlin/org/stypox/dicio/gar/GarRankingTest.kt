@@ -74,6 +74,7 @@ internal fun allEnglishSkills(): List<Skill<*>> {
         org.stypox.dicio.skills.timer.TimerControlInfo,
         // gar:calls
         org.stypox.dicio.skills.calls.CallLogInfo, org.stypox.dicio.skills.calls.CallControlInfo,
+        org.stypox.dicio.skills.app_link.AppLinkInfo, // gar:apps
         // gar:messages
         org.stypox.dicio.skills.messages.MessagesInfo, org.stypox.dicio.skills.messages.EmailInfo,
         // gar:media (nothing plays in tests: the listener isn't running)
@@ -169,6 +170,7 @@ class GarRankingTest : StringSpec({
         allEnglishSkills().size shouldBe 35 +
             1 + // gar:settings
             2 + // gar:calls
+            1 + // gar:apps
             2 + // gar:messages
             2 + // gar:media
             3 + // gar:places

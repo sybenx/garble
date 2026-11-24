@@ -602,6 +602,7 @@ class VoiceTurns(
             r.prompt?.let { parts.add("prompt=${it.tokens}tok") }
             r.transcript?.let { t ->
                 parts.add("filter=${t.filterReason ?: t.filter}")
+                t.fix?.let { parts.add("fix=$it") }
                 parts.add("decode=${t.decodeMs}ms")
             }
             r.path?.let { parts.add("route=$it") }

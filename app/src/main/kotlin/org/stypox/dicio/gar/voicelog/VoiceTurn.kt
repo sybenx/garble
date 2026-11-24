@@ -148,6 +148,19 @@ class VoiceTurn internal constructor(
         }
     }
 
+    /**
+     * The evaluator corrected the text ([fix], "call" for "carl dexter" -> "call dexter",
+     * `GarCallMishear`) to [spoken] and [written] (null: no written form); the transcript keeps
+     * Whisper's raw text.
+     */
+    fun fixed(fix: String, spoken: String, written: String?) = update {
+        it.transcript = it.transcript?.copy(fix = fix)
+        it.spoken = spoken
+        if (written != null) {
+            it.written = written
+        }
+    }
+
     // ---- matching (garMatchUtterances, Dicio's ranker, GarFallback) ----
 
     /** Dicio scored [skill] at [score] (0 to 1) for the input. */

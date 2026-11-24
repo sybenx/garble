@@ -752,6 +752,18 @@ class GarWhisperInputDeviceTest : StringSpec({
         }
     }
 
+    "the device gives Whisper's own words, which may be another app's dictation" {
+        runTest {
+            val fixture = Fixture(this)
+            fixture.models.transcriber.transcript = transcript("Cool, Mom.", confidence = 0.8f)
+            fixture.device.onClick(fixture.listener)
+            advanceUntilIdle()
+            fixture.events shouldBe listOf(
+                InputEvent.Final(listOf("cool mom" to 0.8f), "Cool, Mom.", spoken = true) to SttState.Loaded,
+            )
+        }
+    }
+
     "the listener can start the next capture right away" {
         runTest {
             val fixture = Fixture(this)

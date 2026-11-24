@@ -1,0 +1,17 @@
+# GAR (gar:apps): "call maddy on messenger" opens the chat in the app, and the user makes the
+# final tap. AppLinkSkill.score keeps a match only when AppLinkWords reads an app GAR knows after
+# the name ("call mom on speaker" stays the telephone's), or a video call.
+call:
+  - call|ring|phone|dial .who. on|with|using|via|through|in .app. (app)?
+  - (voice call)|(audio call) .who. on|with|using|via|through|in .app. (app)?
+video:
+  - (video call)|(video chat)|facetime|(face time) .who.
+  - (video call)|(video chat)|facetime|(face time) .who. on|with|using|via|through|in .app. (app)?
+  - start|make a video call with|to .who.
+  - start|make a video call with|to .who. on|with|using|via|through|in .app. (app)?
+message:
+  - message|text|msg|dm .who. on|with|using|via|through|in .app. (app)?
+  - message|text .who. on|with|using|via|through|in .app. (app)? saying|(that says) .what.
+  - send a|an message|text to .who. on|with|using|via|through|in .app. (app)?
+  - send a|an message|text to .who. on|with|using|via|through|in .app. (app)? saying .what.
+  - open (my)? chat|conversation|messages with .who. on|in .app. (app)?

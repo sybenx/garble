@@ -1344,6 +1344,47 @@ tap / wake word / assist / SttService
   `--exclude-libs,ALL`, as `libgar_llama.so` does, so the two never interpose (1.7 MB, arm64-v8a
   only).
 
+### Call misheard
+
+On Aaron's phone (base.en, contact-name prompt) "call Dexter" came out "Carl Dexter." and
+"Kaur Dexter.": no skill took them ("I did not understand", "Could you repeat?"). The Mac eval
+shows the same family on `say` voices ("carl dad", "cole aaron diaz", "cool priya", "paul
+aaron"). The prompt lists names only, so nothing there says a command word comes first.
+
+`GarCallMishear` (app, `gar/stt`) puts "call" back in `SkillEvaluator`, before the pending
+input is shown and before matching, so Dicio's sentences, the model and the input shown all get
+the fixed text. Only for a new spoken command: typed input, and any answer to a pending question
+(the ranker has batches: "What should it say?", "Which one?"), are never touched. It is not in
+`GarWhisperInputDevice`, since that device is also the phone's recognizer for other apps
+(`SttService`, the popup), where "Cool, Mom." is dictation, and their text must stay Whisper's
+own (nor should GAR read the contacts for it). It rewrites the first word only when all of these
+hold:
+
+- the first word is one of a short list (carl, karl, kaur, cal, kall, caul, col, cole, kohl,
+  coal, cool, calls, call's); "paul" is left out since it is a name, "cold" since nobody saw it;
+- at least one word follows, and the rest names someone: every word (a final "'s" aside) is a
+  word of one contact's name, maybe followed by how to call ("dexter's cell", "mom on speaker",
+  "maddy right now"), or it is a name on an app GAR opens ("maddy on messenger", which needs no
+  contact since the app opens anyway). Without a contact, the app form needs a strong
+  sound-alike (carl, karl, kaur, kall, caul; not cool, cole, coal and the like) and nothing
+  after the app, so "cool video on facebook" stays and never opens Messenger;
+- the words with the first one are not a contact's own name: "carl dexter" with a contact Carl
+  Dexter stays (it would otherwise call Dexter, not Carl).
+
+"call carl", "carl" alone and "cold outside" stay. The contacts are read only for a transcript
+starting with one of those words, and only with `READ_CONTACTS`. Whisper's written text gets
+the same swap ("Call Dexter."); `raw` in the voice log keeps Whisper's own, and the turn says
+`fix=call` (`transcript.fix`, and `voice-log.py`'s summary counts them).
+
+Not done yet: "Call" in the prompt itself. On the Mac eval (base.en, 2026-11-13) " Call
+{names}." against " {names}." took WER from 10.4 to 7.4 with the clip's names in the prompt
+(names right 29 to 33 of 43, exact 60 to 67 of 85) and from 10.1 to 8.2 with the phone book;
+it fixed "carl dad", "cole aaron diaz", "cool priya" and two texts, and broke "call siobhan" and
+"what's the date today" ("to day"). No text turned into a call. It needs `NamePrompt.text` and
+`fit` (one token for " Call"), the eval's copies, and `TranscriptFilter` taught that a leading
+"call" is the prompt's (else a copied "Call Aaron, Mom." on silence passes as a command), plus
+the Pixel bench; these clips also chose the current format, so it is no held-out result.
+
 ### Which device runs
 
 `GarSttDeviceResolver` maps Dicio's Input method setting: VOSK, WHISPER, external popup and
@@ -1514,8 +1555,9 @@ with neither a capture nor a hint.
   (all captured) and `clip_ms`; the clip's `peak_dbfs` and `mean_dbfs` (RMS); `audio_ctx`.
 - `prompt`: on/off, tokens, names, owner, owner_included and owner_source (from
   `GarSttPromptNames.state`).
-- `transcript`: raw, confidence, no_speech, decode_ms, encode_ms, tokens, filter and
-  filter_reason (empty, silence_phrase or prompt_names).
+- `transcript`: raw, confidence, no_speech, decode_ms, encode_ms, tokens, filter,
+  filter_reason (empty, silence_phrase or prompt_names) and `fix` when the text was corrected
+  (`call`: "carl dexter" became "call dexter", see "Call misheard"); `raw` keeps Whisper's text.
 - `wav`, `spoken` and `written` (SpokenForm's output), `input` (the evaluator's utterance) and
   `edited_from`.
 - `match`: the first alternative's top 3 Dicio candidates (each skill with its best score);
@@ -3879,6 +3921,82 @@ found by name that has no number still gets "I couldn't find X in your contacts"
 Dicio's "No contact found" did); a remembered contact that gets renamed is asked about again
 (storing `LOOKUP_KEY` would fix it, but the ask settles on a name, not one contact); nicknames
 inside a longer name ("liz" for Elizabeth, which Dicio's distance found) need a nickname table.
+
+## Apps: on <app>
+
+"Call Maddy on Messenger", "video call Maddy", "text Maddy on Facebook saying I'm on my way"
+(gar:apps). Seen on Aaron's phone: "call maddy on messenger" went to the telephone skill's `call
+.who.` with who "maddy on messenger", which matched Maddy by the shared word, so the phone rang
+her and "on messenger" was dropped. The principle now: Garble opens the exact screen in the right
+app, prefilled where the app allows it, and the user makes the final tap.
+
+**Why no ring.** Messenger's call links are locked: `fb-messenger-secure://rtccall` needs
+Facebook's signature permission (`com.facebook.permission.prod.FB_APP_COMMUNICATION`) and
+`fb-messenger-sametask://rtccall` is limited to apps signed with Facebook's key. An app can open
+a 1:1 chat (ACTION_VIEW `fb-messenger://user/<numeric id>` for `com.facebook.orca`, else
+`https://m.me/<id or username>`, which Messenger's app links take). So a call opens the chat and
+says "Opened your chat with Maddy. Tap the phone to call." (the camera for a video call). That
+needs the person's id, so without one Garble opens Messenger itself (its launch intent) and says
+"Opened Messenger. Find Maddy and tap the phone to call." Messenger has no search link, so its
+main screen is as close as it gets. The launch clears Messenger's task (`FLAG_ACTIVITY_CLEAR_TASK`
+with `NEW_TASK`): a plain launch brings Messenger back as it was left, maybe inside another
+person's chat (one a saved link opened, say), where "tap the phone" would call that person.
+Clearing drops whatever was open in Messenger; drafts are Messenger's to keep. Not yet checked on
+a phone with Messenger left in a chat: if it still lands in a chat there, the hint must stop
+assuming the main screen.
+
+**The table** (`gar/apps/LinkedApps.kt`). One row per app: key (stored), name, spoken aliases
+("messenger", "facebook messenger", "facebook", "fb"), packages, the actions it supports (call,
+video, message), how to normalize a pasted id, the links to a person's chat in the order tried,
+the hint per action after opening a chat, and the hint per action after opening the app
+without a saved link. Discord, email drafts or in-app search are new rows (a new `AppAction`
+only for a new verb), not new skills.
+
+**The skill** (`app_link`, English only like media_play, no tool). `AppLinkSkill.score` keeps a
+match only when `AppLinkWords` reads a verb, a name and a table app starting the words after
+the first connector that has one (on, with, using, via, through, in; `AppWords.split`), or a
+video call without an app. Words after the app are kept apart: a call ignores them ("right
+now"), a text without "saying" takes them as the message ("text maddy on messenger hi there").
+"Saying" or "that says" ends the name, so "text maddy on messenger saying I'm on my way" keeps
+the message. A text whose name part holds message words ("text mom I saw it on facebook": "i",
+"it", "you", more than four words) or is a contact plus more words is left to the sms skill. Words that say how to call ("on speaker", "on her cell", "on my phone") are never an
+app. The telephone skill and `SmsFlow.start` split the same way first (`AppLinkRoutes`), so the
+model's `call_contact` with who "maddy on messenger" and a word-skipping match of `call .who.`
+also land here. A call also checks the exact launcher labels: "call mom on whatsapp" says "I
+can't reach people on WhatsApp yet." Texts don't, since their recipient may still hold the
+message.
+
+**Per-person ids**, optional (`GarSettings.app_links`, `AppLinkStore`, Settings, You and places, Linked
+apps). An entry is app key, the contact's lookup key (so a rename keeps it; names are refreshed
+from the key when contacts can be read), the name (for typed names and gone contacts) and the
+normalized id. `MessengerIds.normalize` takes digits, `m.me/<x>`, `messenger.com/t/<x>`,
+`facebook.com/messages/t/<x>`, `profile.php?id=`, `people/<name>/<id>`, `fb-messenger://user/<id>`
+and `facebook.com/<username>`; an e2ee thread, groups, pages and the like are rejected. Usernames
+may be 3 letters or more: new ones need 5, but early ones are shorter (`m.me/zuck`). A link only
+saves a step (the chat instead of the app's main screen), so nothing asks the user to add one;
+the setting's empty line says so ("Optional. Saves a step by opening their chat directly.").
+Aaron's feedback on the first build, which stopped with "Add Maddy in Settings, Linked apps":
+finding someone's m.me link is more work than finding them in Messenger.
+
+**No tel: fallback.** The flow (`AppLinkFlow`) checks the action, then the install, then the
+linked people: one opens, several ask "Which one?" (by name or position, not Dicio's chooser,
+which ends in a call), none opens the app at its main screen. That person need not be a contact: "call Dexter on
+messenger" with no Dexter says "Opened Messenger. Find Dexter and tap the phone to call." (the
+spoken name, capitalized; a contact's name when one matches). A message there says "Find Maddy
+and send your message.", or with a text, "Your message is copied. Find Maddy, paste it and tap
+send." A linked name matches when every spoken word is a word of it: one shared surname is not
+the person. "Video call Maddy" with nobody linked opens the one app that video calls (or says it
+isn't installed), not "say it again on Messenger". Not installed, can't, couldn't open (the chat
+or the app): each is said. No path dials.
+The link opened is the first the package resolves, so "couldn't open" is known before the sheet
+goes away; from the sheet, the hint shows as a toast over the app. Messenger takes no text in its
+links, so a message's text goes on the clipboard: "Your message is copied. Paste it and tap
+send." On a locked phone a message and a "Which one?" say "Unlock your phone first." (no
+clipboard, no names, like sms); a call to one person opens and asks to unlock.
+
+**Follow-up.** "Should I call Maddy?" also listens for `AppSwitchSkill`: "on facebook", "no, on
+messenger", "use messenger instead", "yes, on facebook" open Maddy's Messenger chat instead of
+the call. "Yes" stays the call's yes, and "no, not on facebook" is no switch. A spelled-out number has no person, so it gets no switch.
 
 ## Media: play by name, controls, sleep timer
 

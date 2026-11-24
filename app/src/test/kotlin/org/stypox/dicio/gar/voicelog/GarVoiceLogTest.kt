@@ -565,6 +565,14 @@ class GarVoiceLogTest : StringSpec({
         Json.parseToJsonElement(json).jsonObject.obj("transcript").str("filter_reason") shouldBe "empty"
     }
 
+    "a corrected transcript says its fix" {
+        val record = VoiceRecord("id", 1, 0, 0, GarVoiceStart.OTHER)
+        record.transcript = VoiceRecord.Transcript("Carl Dexter.", 0.8f, 0.1f, 0, 0, 3, "accept", null, "call")
+        Json.parseToJsonElement(record.toJson().toString()).jsonObject.obj("transcript").str("fix") shouldBe "call"
+        record.transcript = VoiceRecord.Transcript("Hi.", 0.8f, 0.1f, 0, 0, 2, "accept", null)
+        record.toJson().toString() shouldNotContain "\"fix\""
+    }
+
     "the Whisper device's end-point reasons" {
         val clip = Endpointer.Clip(0, 100, 50)
         GarWhisperInputDevice.endReason(
@@ -734,6 +742,20 @@ class GarVoiceLogTest : StringSpec({
         val capture = h.turns.captureStarted("whisper").shouldNotBeNull()
         capture.transcribed(transcript("Hi."), "hi", "Hi.", null, null)
         h.turns.input(VoiceInput.Final(listOf("hi"))) shouldBeSameInstanceAs capture
+    }
+
+    "the evaluator's fix of the text keeps Whisper's raw text" {
+        val h = Harness()
+        h.turns.hint(GarVoiceStart.FOLLOW_UP)
+        val capture = h.turns.captureStarted("whisper").shouldNotBeNull()
+        capture.transcribed(transcript("Carl Dexter."), "carl dexter", "Carl Dexter.", null, null)
+        capture.fixed("call", "call dexter", "Call Dexter.")
+        synchronized(capture.record) {
+            capture.record.transcript?.raw shouldBe "Carl Dexter."
+            capture.record.transcript?.fix shouldBe "call"
+            capture.record.spoken shouldBe "call dexter"
+            capture.record.written shouldBe "Call Dexter."
+        }
     }
 })
 

@@ -109,6 +109,20 @@ message GarSettings {
   // is off, and from the forecast card: "" not chosen yet (the only one, else GAR asks once,
   // WeatherApps.choose), "none" for no app, else a package
   string weather_app = 70; // GAR
+  // gar:apps: people's ids in other apps, for "call Maddy on Messenger" (AppLinkStore), one per
+  // person and app
+  repeated GarAppLink app_links = 80; // GAR
+}
+
+// gar:apps: a person's id in another app. app is the LinkedApps key ("messenger"),
+// contact_lookup_key is the contact's LOOKUP_KEY ("" when only a name was given), contact_name
+// the display name (refreshed from the key, used when the key is gone), id the normalized id
+// (digits for a user id, else a username)
+message GarAppLink {
+  string app = 1;
+  string contact_lookup_key = 2;
+  string contact_name = 3;
+  string id = 4;
 }
 
 // gar:places: a place the user saved, as an address said or typed, or as a spot on the map (the

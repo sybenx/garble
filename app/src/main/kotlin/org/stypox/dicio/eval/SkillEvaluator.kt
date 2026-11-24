@@ -31,6 +31,7 @@ import org.stypox.dicio.gar.followup.GarConversationMemory // GAR
 import org.stypox.dicio.gar.followup.GarTurnToken // GAR
 import org.stypox.dicio.gar.garMatchUtterances // GAR
 import org.stypox.dicio.gar.settings.GarSettings // GAR
+import org.stypox.dicio.gar.stt.GarCallMishear // GAR
 import org.stypox.dicio.gar.stt.GarWhisperHallucinations // GAR
 import org.stypox.dicio.gar.voicelog.GarVoiceLog // GAR
 import org.stypox.dicio.gar.voicelog.GarVoiceStart // GAR
@@ -143,6 +144,7 @@ class SkillEvaluatorImpl(
                 addErrorInteractionFromPending(event.throwable)
             }
             is InputEvent.Final -> {
+                val event = garFixCommand(event) // GAR: "carl dexter" -> "call dexter"
                 _state.value = _state.value.copy(
                     pendingQuestion = PendingQuestion(
                         userInput = event.utterances[0].first,
@@ -168,6 +170,22 @@ class SkillEvaluatorImpl(
                 )
             }
         }
+    }
+
+    // GAR: Whisper's "call" heard as "carl" before a name (GarCallMishear), put back for a new
+    // spoken command only: an answer to a pending question ("What should it say?") is the user's
+    // own words, and the Whisper device itself also serves other apps' dictation
+    private suspend fun garFixCommand(event: InputEvent.Final): InputEvent.Final {
+        if (!event.spoken || skillRanker.hasAnyBatches()) {
+            return event
+        }
+        val (fixed, fix) = withContext(Dispatchers.IO) {
+            GarCallMishear.forCommand(event) { GarCallMishear.contactNames(skillContext.android) }
+        }
+        if (fix != null) {
+            GarVoiceLog.turn()?.fixed(fix, fixed.utterances[0].first, fixed.written)
+        }
+        return fixed
     }
 
     private suspend fun evaluateMatchingSkill(utterances: List<String>) {

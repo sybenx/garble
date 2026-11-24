@@ -51,10 +51,19 @@ fun Navigation() {
 
     // GAR: the sheet's hand-offs, answered whatever screen is showing; typing goes back home
     val garTypeRequested = rememberSaveable { mutableStateOf(false) }
-    GarAppHandOffs(onType = {
-        navController.popBackStack<Home>(inclusive = false)
-        garTypeRequested.value = true
-    })
+    GarAppHandOffs(
+        onType = {
+            navController.popBackStack<Home>(inclusive = false)
+            garTypeRequested.value = true
+        },
+        // gar:apps: "Open Linked apps" on the card of a person without an id
+        onScreen = { screen ->
+            if (screen == org.stypox.dicio.skills.app_link.SCREEN_LINKED_APPS) {
+                navController.popBackStack<Home>(inclusive = false)
+                navController.navigate(GarYouPlacesSettings)
+            }
+        },
+    )
 
     NavHost(navController = navController, startDestination = Home) {
         composable<Home> {

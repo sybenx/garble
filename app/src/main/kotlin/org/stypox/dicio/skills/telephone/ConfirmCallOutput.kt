@@ -14,6 +14,7 @@ import org.stypox.dicio.R
 import org.stypox.dicio.io.graphical.Body
 import org.stypox.dicio.io.graphical.Headline
 import org.stypox.dicio.sentences.Sentences
+import org.stypox.dicio.skills.app_link.AppSwitchSkill // GAR
 import org.stypox.dicio.util.RecognizeYesNoSkill
 import org.stypox.dicio.util.getString
 
@@ -42,7 +43,10 @@ class ConfirmCallOutput(
 
         return InteractionPlan.ReplaceSubInteraction(
             reopenMicrophone = true,
-            nextSkills = listOf(confirmYesNoSkill),
+            // GAR (gar:apps): "on facebook" calls the contact on Messenger instead, in English
+            nextSkills = listOf(confirmYesNoSkill) + listOfNotNull(
+                AppSwitchSkill(name).takeIf { ctx.sentencesLanguage == "en" && name != number }
+            ),
         )
     }
 

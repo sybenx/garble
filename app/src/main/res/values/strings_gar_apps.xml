@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GAR apps group (gar:apps): "call Maddy on Messenger" opens the app (the chat itself with a
+     saved link) and the user makes the final tap, and the optional "Linked apps" setting with
+     each person's id in an app. -->
+<resources>
+    <string name="skill_name_app_link">Apps</string>
+    <string name="skill_sentence_example_app_link">Call Maddy on Messenger</string>
+
+    <!-- the app's name, on the Messenger card -->
+    <string name="gar_apps_messenger">Messenger</string>
+
+    <!-- the chat is open; %1$s is the person's name -->
+    <string name="gar_apps_opened_call">Opened your chat with %1$s. Tap the phone to call.</string>
+    <string name="gar_apps_opened_video">Opened your chat with %1$s. Tap the camera to video call.</string>
+    <string name="gar_apps_opened_message">Opened your chat with %1$s.</string>
+    <string name="gar_apps_opened_copied">Opened your chat with %1$s. Your message is copied. Paste it and tap send.</string>
+
+    <!-- no saved link: the app is open at its main screen; %1$s is the person's name, %2$s the app's name -->
+    <string name="gar_apps_launched_call">Opened %2$s. Find %1$s and tap the phone to call.</string>
+    <string name="gar_apps_launched_video">Opened %2$s. Find %1$s and tap the camera to video call.</string>
+    <string name="gar_apps_launched_message">Opened %2$s. Find %1$s and send your message.</string>
+    <string name="gar_apps_launched_copied">Opened %2$s. Your message is copied. Find %1$s, paste it and tap send.</string>
+    <!-- %1$s is the app's name -->
+    <string name="gar_apps_launch_failed">I couldn\'t open %1$s.</string>
+    <!-- %1$s is the app's name -->
+    <string name="gar_apps_not_installed">%1$s isn\'t installed.</string>
+    <!-- %1$s is the action (gar_apps_action_*), %2$s the app's name -->
+    <string name="gar_apps_unsupported">I can\'t %1$s on %2$s.</string>
+    <string name="gar_apps_action_call">call</string>
+    <string name="gar_apps_action_video">video call</string>
+    <string name="gar_apps_action_message">message</string>
+    <!-- an installed app GAR has no links for; %1$s is its name -->
+    <string name="gar_apps_unknown_app">I can\'t reach people on %1$s yet.</string>
+    <!-- %1$s is the person's name -->
+    <string name="gar_apps_open_failed">I couldn\'t open your chat with %1$s.</string>
+    <!-- "video call Maddy" without an app; %1$s is the person's name, %2$s the app's name -->
+    <string name="gar_apps_video_which_app">I can video call on %2$s. Say video call %1$s on %2$s.</string>
+
+    <!-- the "Linked apps" setting in "You and places" -->
+    <string name="gar_apps_setting_title">Linked apps</string>
+    <string name="gar_apps_setting_empty">Optional. Saves a step by opening their chat directly.</string>
+    <string name="gar_apps_setting_add">Add a person</string>
+    <string name="gar_apps_setting_locked">Unlock your phone to see them.</string>
+    <string name="gar_apps_dialog_title">Link an app</string>
+    <string name="gar_apps_dialog_edit_title">Edit link</string>
+    <string name="gar_apps_person">Person</string>
+    <string name="gar_apps_app">App</string>
+    <string name="gar_apps_id">Link or id</string>
+    <string name="gar_apps_messenger_help">Paste their m.me link or profile link.</string>
+    <string name="gar_apps_messenger_error">That doesn\'t look like a Messenger link or id.</string>
+    <string name="gar_apps_search">Search contacts</string>
+    <string name="gar_apps_name_hint">Name</string>
+    <string name="gar_apps_no_access">Pick from your contacts, or type a name.</string>
+    <string name="gar_apps_grant">Allow contacts</string>
+    <string name="gar_apps_change_person">Change</string>
+    <string name="gar_apps_save">Save</string>
+    <string name="gar_apps_remove">Remove</string>
+    <!-- Garble's saved link, not the person in the app; %1$s is the person's name, %2$s the app's name -->
+    <string name="gar_apps_remove_ask">Remove %1$s\'s %2$s link?</string>
+    <string name="gar_apps_remove_body">Garble won\'t open this chat anymore.</string>
+</resources>

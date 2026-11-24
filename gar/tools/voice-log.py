@@ -321,6 +321,8 @@ def summary(turns):
     section("transcript filter", Counter(
         (t.get("transcript") or {}).get("filter_reason") or "accept"
         for t in turns if t.get("transcript")))
+    section("transcript fix", Counter((t.get("transcript") or {}).get("fix")
+                                      for t in turns if (t.get("transcript") or {}).get("fix")))
     section("route", Counter((t.get("match") or {}).get("path") for t in turns
                              if (t.get("match") or {}).get("path")))
     section("match check", Counter((t.get("match") or {}).get("check") for t in turns
