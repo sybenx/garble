@@ -49,6 +49,8 @@ class WebSession private constructor(app: Context) {
         private set
 
     init {
+        // an off-screen page only redraws what it scrolls to when it draws the whole document
+        WebView.enableSlowWholeDocumentDraw()
         view = WebView(context)
         view.layout(0, 0, 1080, 2200)
         setUp()
@@ -161,6 +163,29 @@ class WebSession private constructor(app: Context) {
     }
 
     suspend fun setReadMode() = js("window.__gar.readMode=true")
+
+    /**
+     * A picture of the page as it is now, half size, kept only in memory: shown with the answer
+     * so the user sees what the site really says.
+     */
+    suspend fun snapshot(top: Int = 0): android.graphics.Bitmap? = withContext(Dispatchers.Main) {
+        try {
+            val w = view.width.takeIf { it > 0 } ?: 1080
+            val h = 2000
+            val full = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(full)
+            canvas.translate(0f, -(top - 200).coerceAtLeast(0).toFloat())
+            view.draw(canvas)
+            android.graphics.Bitmap.createScaledBitmap(full, w / 2, h / 2, true).also { full.recycle() }
+        } catch (e: Exception) {
+            Log.w(TAG, "snapshot failed", e); null
+        }
+    }
+
+    /** Lays the hidden page out [height] pixels tall (everything at once, for a picture). */
+    suspend fun setHeight(height: Int) = withContext(Dispatchers.Main) {
+        if (view.parent == null) view.layout(0, 0, 1080, height)
+    }
 
     /** Puts the browser back off screen. */
     fun detach() {

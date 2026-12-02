@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +35,6 @@ import org.stypox.dicio.gar.GarEntryPoint
 import org.stypox.dicio.gar.ui.garble.GarblePrimaryButton
 import org.stypox.dicio.gar.ui.garble.GarbleSecondaryButton
 import org.stypox.dicio.io.graphical.Headline
-import org.stypox.dicio.io.graphical.HeadlineSpeechSkillOutput
 import org.stypox.dicio.io.input.InputEvent
 import org.stypox.dicio.sentences.Sentences.UtilYesNo
 import org.stypox.dicio.util.RecognizeYesNoSkill
@@ -50,13 +54,32 @@ object RoutineOutput {
 
     suspend fun run(ctx: SkillContext, id: String, routine: Routine): SkillOutput =
         when (val r = RoutineRunner(ctx.android).run(id, routine)) {
-            is RoutineRunner.Result.Done -> Said(r.speech)
+            is RoutineRunner.Result.Done -> Said(r.speech, r.page)
             RoutineRunner.Result.Stopped -> Said(ctx.getString(R.string.web_stopped))
             is RoutineRunner.Result.Failed -> Said(ctx.getString(R.string.web_failed))
         }
 
-    data class Said(val text: String) : SkillOutput, HeadlineSpeechSkillOutput {
+    /** The answer, with a picture of the page as the routine left it (not stored anywhere). */
+    class Said(val text: String, private val page: android.graphics.Bitmap? = null) : SkillOutput {
         override fun getSpeechOutput(ctx: SkillContext) = text
+
+        @Composable
+        override fun GraphicalOutput(ctx: SkillContext) {
+            Column {
+                Headline(text = text)
+                if (page != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    androidx.compose.foundation.Image(
+                        bitmap = page.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                    )
+                }
+            }
+        }
     }
 
     class Confirm(

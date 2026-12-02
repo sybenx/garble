@@ -1,6 +1,7 @@
 {
   "phrase": "clock me out",
   "confirm": "Clock out now?",
+  "show": "clock",
   "steps": [
     {"do": "open", "url": "https://go.paylocity.com/"},
     {"do": "native", "name": "paylocity.punch", "args": {"punch": "out"}}

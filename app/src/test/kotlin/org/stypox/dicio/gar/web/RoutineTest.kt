@@ -21,7 +21,7 @@ class RoutineTest : StringSpec({
     }
 
     "a routine survives a save and load" {
-        val r = Routine("check my pay", null, listOf(
+        val r = Routine("check my pay", steps = listOf(
             Step("open", url = "https://example.com"),
             Step("click", target = Target(tag = "button", text = "Pay"), page = "example.com/"),
         ))

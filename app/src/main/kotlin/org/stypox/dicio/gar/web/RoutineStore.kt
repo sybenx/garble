@@ -18,7 +18,11 @@ class RoutineStore(private val context: Context) {
                 ?.let { out[name.removeSuffix(".json")] = it }
         }
         dir.listFiles { f -> f.name.endsWith(".json") }.orEmpty().forEach { f ->
-            parse(f.name) { f.readText() }?.let { out[f.name.removeSuffix(".json")] = it }
+            parse(f.name) { f.readText() }?.let { saved ->
+                val id = f.name.removeSuffix(".json")
+                // a repaired preloaded routine keeps its learned steps; the rest stays as shipped
+                out[id] = out[id]?.copy(steps = saved.steps) ?: saved
+            }
         }
         return out
     }

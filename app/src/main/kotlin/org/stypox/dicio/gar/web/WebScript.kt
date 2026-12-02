@@ -48,6 +48,10 @@ G.run=function(s){var e=G.find(s.target||{});if(!e)return 'missing';G.busy=true;
  if(s.do==='submit'){if(e.form&&e.form.requestSubmit)e.form.requestSubmit();else e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return 'ok';}
  if(s.do==='read')return 'text:'+txt(e);
  return 'unknown';}finally{G.busy=false;}};
+G.show=function(t){var low=t.toLowerCase(),best=null,bl=1e9;
+ [].forEach.call(document.querySelectorAll('h1,h2,h3,h4,h5,h6,button,a,span,div,p,section,label'),function(e){
+  if(!vis(e))return;var x=txt(e).toLowerCase();if(x.indexOf(low)<0||x.length>=bl)return;best=e;bl=x.length;});
+ if(!best)return 'missing';var r=best.getBoundingClientRect();return 'ok:'+Math.round((r.top+window.scrollY)*window.devicePixelRatio)+':'+txt(best);};
 G.page=function(){return JSON.stringify({url:location.href,signIn:all('input[type=password]').length>0});};
 var REC='a,button,input[type=submit],input[type=button],input[type=checkbox],input[type=radio],label,summary,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[role=checkbox],[onclick]';
 function post(o){if(G.busy)return;o.page=location.host+location.pathname;o.optional=all('input[type=password]').length>0;

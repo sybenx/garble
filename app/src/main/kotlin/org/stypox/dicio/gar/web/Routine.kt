@@ -14,6 +14,8 @@ data class Routine(
     val phrase: String,
     /** Asked (yes/no) before running, or null to just run. */
     val confirm: String? = null,
+    /** Text of the part of the page the picture at the end should show (scrolled into view). */
+    val show: String? = null,
     val steps: List<Step>,
 )
 

@@ -17,7 +17,7 @@ class RoutineRunner(private val context: Context) {
 
     sealed interface Result {
         /** What to say: the native step's answer, the last read step, or "Done". */
-        data class Done(val speech: String) : Result
+        data class Done(val speech: String, val page: android.graphics.Bitmap? = null) : Result
         data object Stopped : Result
         data class Failed(val error: Throwable?) : Result
     }
@@ -50,6 +50,9 @@ class RoutineRunner(private val context: Context) {
                             steps.addAll(i, learned); i += learned.size; changed = changed || learned.isNotEmpty()
                         }
                         speech = native.run(context, session, since, step.args) ?: speech
+                        // reload, so the picture shows what the step changed
+                        session.currentUrl?.let { session.load(it) }
+                        session.settle(quietMs = 2000, maxMs = 15_000)
                         i++
                     }
 
@@ -82,7 +85,22 @@ class RoutineRunner(private val context: Context) {
                     }
                 }
             }
-            return Result.Done(speech ?: context.getString(R.string.web_done_speech))
+            session.settle(quietMs = 800, maxMs = 5_000)
+            var top = 0
+            routine.show?.let { text ->
+                session.setHeight(6000)
+                delay(1500)
+                var found: String? = null
+                waitFor(6_000) {
+                    found = session.js("window.__gar.show(${kotlinx.serialization.json.JsonPrimitive(text)})")
+                    found?.startsWith("ok") == true
+                }
+                Log.d(TAG, "show '$text': $found")
+                top = found?.split(':')?.getOrNull(1)?.toIntOrNull() ?: 0
+            }
+            val picture = session.snapshot(top)
+            session.setHeight(2200)
+            return Result.Done(speech ?: context.getString(R.string.web_done_speech), picture)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
