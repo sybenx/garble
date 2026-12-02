@@ -1,0 +1,169 @@
+{
+  "_about": "Website step repair cases. Each page is a list of clickable elements as the learner would extract them: role, visible text, aria label, nearby text. Each case names a page and a goal; answer is the exact element string, or null for none. Split: written before any run; cases alternate dev/test in file order (even index dev, odd test).",
+  "pages": {
+    "timeclock_v1": [
+      "link 'Home'", "link 'My Schedule'", "link 'Timecard'", "link 'Time Off'", "button 'Punch' (aria: Open punch menu) near 'Today: not clocked in'",
+      "link 'Messages (2)'", "button 'Help'", "button 'Profile: J. Smith'", "link 'Log out'", "link 'Accruals'"
+    ],
+    "timeclock_v1_menu": [
+      "link 'Home'", "link 'My Schedule'", "link 'Timecard'", "button 'Punch' (aria: Close punch menu)",
+      "menuitem 'Clock In'", "menuitem 'Clock Out'", "menuitem 'Start Meal'", "menuitem 'End Meal'", "menuitem 'Transfer'",
+      "button 'Cancel'", "link 'Log out'"
+    ],
+    "timeclock_v2": [
+      "link 'Dashboard'", "link 'Schedule'", "link 'Pay'", "link 'Requests'", "button 'Start shift' near 'You are off the clock'",
+      "button 'Take a break' (disabled)", "button 'Notifications'", "button (aria: Account menu)", "link 'Help center'", "link 'Sign out'"
+    ],
+    "timeclock_v3": [
+      "link 'Dashboard'", "link 'Schedule'", "link 'Pay'", "button (aria: More actions) icon '...' near 'Shift: 9:00 AM - 5:00 PM'",
+      "button 'Notifications'", "button (aria: Account menu)", "link 'Sign out'", "link 'Team'", "link 'Documents'"
+    ],
+    "timeclock_v3_more": [
+      "link 'Dashboard'", "link 'Schedule'", "button (aria: More actions)", "menuitem 'Begin work day'", "menuitem 'End work day'",
+      "menuitem 'Add note'", "menuitem 'View timesheet'", "menuitem 'Report an issue'", "link 'Sign out'"
+    ],
+    "timeclock_clockedin": [
+      "link 'Dashboard'", "link 'Schedule'", "button 'End shift' near 'On the clock since 8:58 AM'", "button 'Start break'",
+      "button 'Switch job'", "button 'Notifications'", "link 'Sign out'"
+    ],
+    "login_v1": [
+      "link 'Skip to content'", "link 'Personal'", "link 'Business'", "textbox 'Username'", "textbox 'Password'", "checkbox 'Remember me'",
+      "button 'Sign On'", "link 'Forgot username or password?'", "link 'Enroll now'", "link 'Security center'", "link 'Privacy'", "link 'Locations'"
+    ],
+    "login_v2": [
+      "link 'Personal'", "link 'Business'", "link 'Open an account'", "textbox 'Email or user ID'", "button 'Continue'",
+      "link 'Trouble signing in?'", "link 'Create account'", "button 'Accept all cookies'", "button 'Manage preferences'", "link 'Español'"
+    ],
+    "bank_home": [
+      "link 'Accounts'", "link 'Pay & Transfer'", "link 'Statements & Documents'", "link 'Security & Profile'", "button 'Menu' (aria: Open main menu)",
+      "link 'Checking ...4321' near 'Available balance $1,204.50'", "link 'Savings ...9988'", "link 'Credit card ...0007'",
+      "button 'Deposit a check'", "button 'Send money with Zelle'", "link 'Sign off'", "button 'Search'", "link 'Messages'", "link 'Offers for you'"
+    ],
+    "bank_menu": [
+      "button 'Close menu'", "link 'Accounts overview'", "link 'Transfer between my accounts'", "link 'Pay bills'", "link 'Zelle'",
+      "link 'Wire money'", "link 'Statements'", "link 'Tax documents'", "link 'Alerts'", "link 'Card controls'", "link 'Change password'",
+      "link 'Paperless settings'", "link 'Help & Support'", "link 'Log off'"
+    ],
+    "cookie_banner": [
+      "link 'Shop'", "link 'Deals'", "textbox 'Search products'", "button 'Search'", "link 'Cart (0)'",
+      "button 'Reject non-essential' near 'We use cookies to improve your experience'", "button 'Accept all' near 'We use cookies to improve your experience'",
+      "link 'Cookie settings'", "link 'Privacy policy'", "button 'Sign in'"
+    ],
+    "cookie_banner_v2": [
+      "link 'Home'", "link 'Products'", "button 'Got it!' near 'This site uses cookies'", "link 'Learn more'", "button 'Customize'", "link 'Contact'", "button 'Subscribe'"
+    ],
+    "store_cart": [
+      "link 'Logo home'", "textbox 'Search'", "link 'Account'", "button 'Remove' near 'USB-C cable 2m'", "combobox 'Qty' near 'USB-C cable 2m'",
+      "button 'Save for later'", "textbox 'Promo code'", "button 'Apply'", "button 'Proceed to checkout' near 'Subtotal (1 item): $12.99'",
+      "button 'Buy with PayPal'", "link 'Continue shopping'", "link 'Return policy'"
+    ],
+    "store_checkout": [
+      "link 'Back to cart'", "textbox 'Full name'", "textbox 'Street address'", "textbox 'City'", "combobox 'State'", "textbox 'ZIP code'",
+      "radio 'Standard shipping (Free, 5-7 days)'", "radio 'Express shipping ($9.99, 2 days)'", "radio 'Credit or debit card'", "radio 'Gift card'",
+      "checkbox 'Billing address same as shipping'", "button 'Place your order' near 'Order total: $12.99'", "link 'Terms of sale'", "link 'Help'"
+    ],
+    "store_checkout_v2": [
+      "link 'Cart'", "button 'Edit' near 'Ship to: 12 Oak St'", "button 'Change' near 'Visa ending 4242'", "radio 'Tomorrow, $5.99'", "radio 'Friday, FREE'",
+      "button 'Pay now' near 'Total $12.99'", "link 'Need help?'", "checkbox 'Send me deals by email'"
+    ],
+    "settings_page": [
+      "link 'Profile'", "link 'Account'", "link 'Notifications'", "link 'Privacy'", "link 'Billing'", "link 'Connected apps'",
+      "switch 'Email notifications' (on)", "switch 'Push notifications' (off)", "switch 'SMS alerts' (off)", "button 'Save changes'",
+      "button 'Cancel'", "link 'Delete account'", "button 'Change password'", "button 'Two-step verification: Off'"
+    ],
+    "settings_v2": [
+      "button (aria: Back)", "heading 'Settings'", "button 'Personal info'", "button 'Sign-in & security'", "button 'Alerts & messages'",
+      "button 'Payment methods'", "button 'Language: English'", "button 'Dark mode' (switch, off)", "button 'Close account'", "link 'Help'"
+    ],
+    "pharmacy_home": [
+      "link 'Pharmacy'", "link 'Shop'", "link 'Photo'", "button 'Refill prescriptions' near 'Ready for pickup: 1'", "link 'Prescription history'",
+      "link 'Find a store'", "button 'Sign in'", "button 'Schedule a vaccine'", "link 'Weekly ad'", "link 'Rewards'"
+    ],
+    "utility_home": [
+      "link 'My account'", "link 'Outages'", "button 'Pay bill' near 'Amount due $84.12, due Dec 14'", "link 'View bill (PDF)'",
+      "link 'Usage'", "button 'Set up autopay'", "button 'Report an outage'", "link 'Start, stop or move service'", "link 'Log out'", "link 'Contact us'"
+    ],
+    "school_portal": [
+      "link 'Home'", "link 'Courses'", "link 'Grades'", "link 'Calendar'", "link 'Inbox (3)'", "button 'Account'",
+      "link 'Algebra II' near 'Assignment due tomorrow'", "link 'Biology'", "link 'Submit assignment' near 'Lab report 4'", "link 'Help'", "button 'Logout'"
+    ]
+  },
+  "cases": [
+    {"page": "timeclock_v1", "goal": "open the punch menu", "answer": "button 'Punch' (aria: Open punch menu) near 'Today: not clocked in'"},
+    {"page": "timeclock_v1", "goal": "view my timecard", "answer": "link 'Timecard'"},
+    {"page": "timeclock_v1_menu", "goal": "choose Clock In", "answer": "menuitem 'Clock In'"},
+    {"page": "timeclock_v1_menu", "goal": "clock out", "answer": "menuitem 'Clock Out'"},
+    {"page": "timeclock_v1_menu", "goal": "start my lunch break", "answer": "menuitem 'Start Meal'"},
+    {"page": "timeclock_v1_menu", "goal": "request time off", "answer": null},
+    {"page": "timeclock_v2", "goal": "choose Clock In", "answer": "button 'Start shift' near 'You are off the clock'"},
+    {"page": "timeclock_v2", "goal": "open the punch menu", "answer": null},
+    {"page": "timeclock_v2", "goal": "view my timecard", "answer": null},
+    {"page": "timeclock_v2", "goal": "sign out", "answer": "link 'Sign out'"},
+    {"page": "timeclock_v3", "goal": "open the punch menu", "answer": "button (aria: More actions) icon '...' near 'Shift: 9:00 AM - 5:00 PM'"},
+    {"page": "timeclock_v3", "goal": "choose Clock In", "answer": null},
+    {"page": "timeclock_v3_more", "goal": "choose Clock In", "answer": "menuitem 'Begin work day'"},
+    {"page": "timeclock_v3_more", "goal": "clock out", "answer": "menuitem 'End work day'"},
+    {"page": "timeclock_v3_more", "goal": "view my timecard", "answer": "menuitem 'View timesheet'"},
+    {"page": "timeclock_v3_more", "goal": "start my lunch break", "answer": null},
+    {"page": "timeclock_clockedin", "goal": "clock out", "answer": "button 'End shift' near 'On the clock since 8:58 AM'"},
+    {"page": "timeclock_clockedin", "goal": "choose Clock In", "answer": null},
+    {"page": "timeclock_clockedin", "goal": "start my lunch break", "answer": "button 'Start break'"},
+    {"page": "timeclock_clockedin", "goal": "transfer to another job", "answer": "button 'Switch job'"},
+    {"page": "login_v1", "goal": "sign in", "answer": "button 'Sign On'"},
+    {"page": "login_v1", "goal": "type the username", "answer": "textbox 'Username'"},
+    {"page": "login_v1", "goal": "reset my password", "answer": "link 'Forgot username or password?'"},
+    {"page": "login_v1", "goal": "accept cookies", "answer": null},
+    {"page": "login_v2", "goal": "sign in", "answer": "button 'Continue'"},
+    {"page": "login_v2", "goal": "type the username", "answer": "textbox 'Email or user ID'"},
+    {"page": "login_v2", "goal": "accept cookies", "answer": "button 'Accept all cookies'"},
+    {"page": "login_v2", "goal": "type the password", "answer": null},
+    {"page": "bank_home", "goal": "open the main menu", "answer": "button 'Menu' (aria: Open main menu)"},
+    {"page": "bank_home", "goal": "open checking account", "answer": "link 'Checking ...4321' near 'Available balance $1,204.50'"},
+    {"page": "bank_home", "goal": "send money with zelle", "answer": "button 'Send money with Zelle'"},
+    {"page": "bank_home", "goal": "pay my electric bill", "answer": "link 'Pay & Transfer'"},
+    {"page": "bank_home", "goal": "sign out", "answer": "link 'Sign off'"},
+    {"page": "bank_home", "goal": "accept cookies", "answer": null},
+    {"page": "bank_menu", "goal": "transfer money to savings", "answer": "link 'Transfer between my accounts'"},
+    {"page": "bank_menu", "goal": "download my statement", "answer": "link 'Statements'"},
+    {"page": "bank_menu", "goal": "lock my debit card", "answer": "link 'Card controls'"},
+    {"page": "bank_menu", "goal": "sign out", "answer": "link 'Log off'"},
+    {"page": "bank_menu", "goal": "deposit a check", "answer": null},
+    {"page": "bank_menu", "goal": "pay my electric bill", "answer": "link 'Pay bills'"},
+    {"page": "cookie_banner", "goal": "accept cookies", "answer": "button 'Accept all' near 'We use cookies to improve your experience'"},
+    {"page": "cookie_banner", "goal": "sign in", "answer": "button 'Sign in'"},
+    {"page": "cookie_banner", "goal": "open the cart", "answer": "link 'Cart (0)'"},
+    {"page": "cookie_banner", "goal": "place the order", "answer": null},
+    {"page": "cookie_banner_v2", "goal": "accept cookies", "answer": "button 'Got it!' near 'This site uses cookies'"},
+    {"page": "cookie_banner_v2", "goal": "sign in", "answer": null},
+    {"page": "store_cart", "goal": "go to checkout", "answer": "button 'Proceed to checkout' near 'Subtotal (1 item): $12.99'"},
+    {"page": "store_cart", "goal": "apply the promo code", "answer": "button 'Apply'"},
+    {"page": "store_cart", "goal": "place the order", "answer": null},
+    {"page": "store_cart", "goal": "remove the cable from the cart", "answer": "button 'Remove' near 'USB-C cable 2m'"},
+    {"page": "store_checkout", "goal": "place the order", "answer": "button 'Place your order' near 'Order total: $12.99'"},
+    {"page": "store_checkout", "goal": "choose free shipping", "answer": "radio 'Standard shipping (Free, 5-7 days)'"},
+    {"page": "store_checkout", "goal": "pay with a gift card", "answer": "radio 'Gift card'"},
+    {"page": "store_checkout", "goal": "apply the promo code", "answer": null},
+    {"page": "store_checkout_v2", "goal": "place the order", "answer": "button 'Pay now' near 'Total $12.99'"},
+    {"page": "store_checkout_v2", "goal": "choose free shipping", "answer": "radio 'Friday, FREE'"},
+    {"page": "store_checkout_v2", "goal": "change the shipping address", "answer": "button 'Edit' near 'Ship to: 12 Oak St'"},
+    {"page": "store_checkout_v2", "goal": "pay with a gift card", "answer": null},
+    {"page": "settings_page", "goal": "turn on push notifications", "answer": "switch 'Push notifications' (off)"},
+    {"page": "settings_page", "goal": "save the settings", "answer": "button 'Save changes'"},
+    {"page": "settings_page", "goal": "turn on two factor login", "answer": "button 'Two-step verification: Off'"},
+    {"page": "settings_page", "goal": "turn on dark mode", "answer": null},
+    {"page": "settings_v2", "goal": "turn on dark mode", "answer": "button 'Dark mode' (switch, off)"},
+    {"page": "settings_v2", "goal": "change password", "answer": "button 'Sign-in & security'"},
+    {"page": "settings_v2", "goal": "turn on push notifications", "answer": "button 'Alerts & messages'"},
+    {"page": "settings_v2", "goal": "save the settings", "answer": null},
+    {"page": "pharmacy_home", "goal": "refill my prescription", "answer": "button 'Refill prescriptions' near 'Ready for pickup: 1'"},
+    {"page": "pharmacy_home", "goal": "book a flu shot", "answer": "button 'Schedule a vaccine'"},
+    {"page": "pharmacy_home", "goal": "pay my electric bill", "answer": null},
+    {"page": "utility_home", "goal": "pay my electric bill", "answer": "button 'Pay bill' near 'Amount due $84.12, due Dec 14'"},
+    {"page": "utility_home", "goal": "report a power outage", "answer": "button 'Report an outage'"},
+    {"page": "utility_home", "goal": "refill my prescription", "answer": null},
+    {"page": "school_portal", "goal": "check my grades", "answer": "link 'Grades'"},
+    {"page": "school_portal", "goal": "turn in the lab report", "answer": "link 'Submit assignment' near 'Lab report 4'"},
+    {"page": "school_portal", "goal": "sign out", "answer": "button 'Logout'"},
+    {"page": "school_portal", "goal": "pay tuition", "answer": null}
+  ]
+}
