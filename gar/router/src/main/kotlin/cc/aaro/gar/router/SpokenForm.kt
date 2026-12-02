@@ -108,7 +108,26 @@ object SpokenForm {
         s = DOT_TIME.replace(s) { m ->
             clockTime(m.groupValues[1].toInt(), m.groupValues[2].toInt(), null) ?: m.value
         }
+        s = BARE_TIME.replace(s) { m -> bareTime(s, m) ?: m.value }
         return s
+    }
+
+    /**
+     * "Alarm at 330.", "1340 alarm.", "Make an alarm for 340." (Whisper on the Pixel, 2026-11-20
+     * and 11-27): three or four digits with no separator, read as H:MM when they make a clock time
+     * and either follow a word that takes a time ("at 330", "until 1745") or the sentence is about
+     * an alarm or waking up ("alarm for 340", "630 alarm"). Not before a unit ("at 330 feet"), and
+     * not other numbers ("set the volume to 330", "a timer for 330").
+     */
+    private fun bareTime(text: String, m: MatchResult): String? {
+        val digits = m.groupValues[1]
+        if (beforeUnit(text, m.range.last + 1)) return null
+        val before = text.substring(0, m.range.first)
+        val afterTimeWord = TIME_WORD_BEFORE.containsMatchIn(before)
+        if (!afterTimeWord && !ALARM_SENTENCE.containsMatchIn(text)) return null
+        val hour = digits.dropLast(2).toInt()
+        val minute = digits.takeLast(2).toInt()
+        return clockTime(hour, minute, null)
     }
 
     private fun meridiem(text: String): String? = text.lowercase(Locale.ROOT).ifEmpty { null }
@@ -318,6 +337,15 @@ object SpokenForm {
     private val DOT_TIME = Regex(
         """(?<=\b(?:[Aa]t|[Bb]y|[Uu]ntil|[Tt]ill?|[Bb]efore|[Aa]fter|[Ff]rom|[Aa]round|[Aa]larm for) )(\d{1,2})\.(\d{2})(?!\d|\.\d)"""
     )
+
+    /** "330", "1340": three or four digits on their own, see [bareTime]. */
+    private val BARE_TIME = Regex("""(?<![\d:.,$€£#+-])(\d{3,4})(?![\d:]|[.,]\d|%|st|nd|rd|th)""")
+
+    /** Right before the number: a word that takes a time of day. */
+    private val TIME_WORD_BEFORE = Regex("""(?i)\b(?:at|by|until|till|til|before|after|around)\s+$""")
+
+    /** A sentence about an alarm or waking up. */
+    private val ALARM_SENTENCE = Regex("""(?i)\b(?:alarms?|wake)\b""")
 
     // currency, symbols
     private val CURRENCY = Regex(

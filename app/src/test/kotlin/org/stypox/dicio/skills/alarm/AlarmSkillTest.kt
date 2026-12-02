@@ -296,6 +296,12 @@ class AlarmSkillTest : StringSpec({
         set("seven am alarm").time?.trim() shouldBe "seven am"
         set("alarm six thirty").time?.trim() shouldBe "six thirty"
         set("set a six thirty alarm").time?.trim() shouldBe "six thirty"
+        // as SpokenForm now writes the Pixel's "Alarm at 330.", "1340 alarm." (2026-11-20, 11-27)
+        set("alarm at three thirty").time?.trim() shouldBe "three thirty"
+        set("set alarm at three thirty").time?.trim() shouldBe "three thirty"
+        set("three forty alarm").time?.trim() shouldBe "three forty"
+        set("thirteen forty alarm").time?.trim() shouldBe "at thirteen forty"
+        set("make an alarm for three forty").time?.trim() shouldBe "three forty"
 
         match("what alarms do i have").second shouldBe Alarm.Query
         match("when is my next alarm").second shouldBe Alarm.Query

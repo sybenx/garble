@@ -78,6 +78,12 @@ interface GarRouterSource {
     fun isModelAvailable(settings: GarSettings): Boolean
 
     /**
+     * The model selected in [settings] was needed but isn't on disk: fetch it in the background
+     * (on Wi-Fi), so the next turn can use it.
+     */
+    fun onModelMissing(settings: GarSettings) {}
+
+    /**
      * Whether the model selected in [settings] can route: it is on disk, and it neither failed to
      * load nor stopped the app while loading (until the user retries).
      */
@@ -213,6 +219,7 @@ class GarFallbackImpl(
             val currentSettings = settings.data.first()
             if (!currentSettings.llmEnabled || !routerSource.isModelAvailable(currentSettings)) {
                 turn?.modelSkipped(if (currentSettings.llmEnabled) "no_model" else "off")
+                if (currentSettings.llmEnabled) routerSource.onModelMissing(currentSettings)
                 return null
             }
             val offered = toolsProvider.offeredTools(ctx)

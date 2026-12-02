@@ -6,6 +6,8 @@ import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -243,6 +245,10 @@ class GarModelManager @Inject constructor(
             Handler(Looper.getMainLooper()).post { activityCallbacks.acquireIfStarted() }
         }
 
+        // a fresh install, cleared data, or a model that never finished: fetch it without a trip
+        // to settings (2026-12-02: the Pixel had none for weeks, every fallback said "repeat?")
+        scope.launch { downloadSelectedIfMissing(settings.data.first()) }
+
         scope.launch {
             // follow settings changes: load the newly selected model while the UI is open, or
             // free memory when the model is turned off
@@ -407,6 +413,33 @@ class GarModelManager @Inject constructor(
             File(modelsDir, (ModelCatalog.forSetting(settings.model) ?: ModelCatalog.QWEN3_0_6B).fileName)
         }
         return if (file.isFile) ModelSelection(file, settings.selectedModelFamily()) else null
+    }
+
+    override fun onModelMissing(settings: GarSettings) {
+        scope.launch { downloadSelectedIfMissing(settings) }
+    }
+
+    /**
+     * Downloads the selected catalog model when the model is on but its file is missing, over an
+     * unmetered network only, and not a model whose terms the user hasn't accepted. Not called
+     * when files change, so deleting the model in settings doesn't bring it straight back.
+     */
+    private fun downloadSelectedIfMissing(settings: GarSettings) {
+        if (!settings.llmEnabled || settings.model == GarModel.GAR_MODEL_CUSTOM) return
+        if (selectionFor(settings) != null || downloadJob?.isActive == true) return
+        val model = ModelCatalog.forSetting(settings.model) ?: ModelCatalog.QWEN3_0_6B
+        if (model.termsUrl != null && !settings.functionGemmaTermsAccepted) return
+        if (!isUnmetered()) return
+        Log.i(TAG, "Downloading ${model.displayName}: selected but not on disk")
+        download(model)
+    }
+
+    private fun isUnmetered(): Boolean = try {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        connectivity?.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+    } catch (e: SecurityException) {
+        false
     }
 
     /** Starts downloading [model], unless a download is already running. */

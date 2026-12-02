@@ -92,7 +92,9 @@ class AlarmSkill(
             return null
         }
         val resolvers = SlotResolvers(ctx.parserFormatter, ctx.sentencesLanguage, now)
-        return Alarm.Set(time, null).takeIf { resolvers.time(time) !is Resolution.Unresolvable }
+        // "thirteen forty alarm": spoken 24-hour times only read as times after "at"
+        return listOf(time, "at $time").firstOrNull { resolvers.time(it) !is Resolution.Unresolvable }
+            ?.let { Alarm.Set(it, null) }
     }
 
     /**
