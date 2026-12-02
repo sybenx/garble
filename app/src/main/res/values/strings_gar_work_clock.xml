@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_name_work_clock">Work clock</string>
+    <string name="skill_sentence_example_work_clock">Clock me in</string>
+    <string name="work_clock_ask_in">Clock in now?</string>
+    <string name="work_clock_ask_out">Clock out now?</string>
+    <string name="work_clock_in_at">Clocked in at %1$s</string>
+    <string name="work_clock_out_at">Clocked out at %1$s</string>
+    <string name="work_clock_in">Clocked in</string>
+    <string name="work_clock_out">Clocked out</string>
+    <string name="work_clock_already_in">You are already clocked in, since %1$s</string>
+    <string name="work_clock_already_out">You are already clocked out</string>
+    <string name="work_clock_status_in">You are clocked in, since %1$s</string>
+    <string name="work_clock_status_out">You are clocked out, since %1$s</string>
+    <string name="work_clock_status_none">You have not clocked in lately</string>
+    <string name="work_clock_not_offered_in">Paylocity is not letting you clock in right now</string>
+    <string name="work_clock_not_offered_out">Paylocity is not letting you clock out right now</string>
+    <string name="work_clock_not_showing">Paylocity took it, but your timecard does not show it yet</string>
+    <string name="work_clock_sign_in">Paylocity still needs you to sign in</string>
+    <string name="work_clock_failed">Could not reach Paylocity</string>
+    <string name="work_clock_cancelled">Okay, not now</string>
+</resources>

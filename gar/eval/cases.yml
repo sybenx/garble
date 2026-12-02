@@ -128,6 +128,15 @@ cases:
   - {text: can you light up the room, tool: flashlight, slots: {state: "on"}}
   - {text: that's enough light thanks, tool: flashlight, slots: {state: "off"}}
 
+  # work_clock, added 2026-12-02 (held out)
+  - {text: clock me in, tool: work_clock, slots: {action: "in"}}
+  - {text: punch in for work, tool: work_clock, slots: {action: "in"}}
+  - {text: i'm starting my shift, tool: work_clock, slots: {action: "in"}}
+  - {text: clock me out for the day, tool: work_clock, slots: {action: "out"}}
+  - {text: punch out, tool: work_clock, slots: {action: "out"}}
+  - {text: am i on the clock, tool: work_clock, slots: {action: status}}
+  - {text: did i clock in today, tool: work_clock, slots: {action: status}}
+
   # current_time
   - {text: what time is it, tool: current_time}
   - {text: do you know the time, tool: current_time}

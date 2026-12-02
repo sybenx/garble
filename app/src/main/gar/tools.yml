@@ -519,3 +519,18 @@ tools:
       - what's the weather like tomorrow
       - will it rain today
       - do i need an umbrella
+
+  - name: work_clock
+    skill: work_clock
+    sentence_from: {slot: action, map: {"in": clock_in, "out": clock_out, "status": status}}
+    description: Clock in or out of work, or check whether the user is clocked in.
+    # the skill asks "Clock in now?" itself, so a wrong guess never punches
+    confirm: false
+    confirm_text: {"in": "Clock in?", "out": "Clock out?", "status": "Check if you are clocked in?"}
+    slots:
+      action: {kind: enum, values: ["in", "out", "status"], required: true, description: "Clock in, clock out, or check the status."}
+    keywords: [clock, clocked, punch, punched, shift, workday]
+    examples:
+      - clock me in
+      - punch out for the day
+      - am i on the clock

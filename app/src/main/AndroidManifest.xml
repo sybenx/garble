@@ -107,6 +107,13 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- GAR: shows a web step's page when a site wants the user (gar/web/WebStepActivity) -->
+        <activity
+            android:name=".gar.web.WebStepActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".error.ErrorActivity"
             android:exported="false" />

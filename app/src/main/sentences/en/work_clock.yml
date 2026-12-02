@@ -1,0 +1,12 @@
+clock_in:
+  - clock|punch|sign|check me? in (at|for)? work?
+  - start my? (shift|workday|work day)
+
+clock_out:
+  - clock|punch|sign|check me? out (at|for|of)? work?
+  - end|finish my? (shift|workday|work day)
+
+status:
+  - am i clocked|punched in|out
+  - am i on the clock
+  - did i clock|punch in|out

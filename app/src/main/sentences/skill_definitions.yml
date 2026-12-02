@@ -80,6 +80,13 @@ skills:
       - id: turn_on
       - id: turn_off
 
+  - id: work_clock
+    specificity: high
+    sentences:
+      - id: clock_in
+      - id: clock_out
+      - id: status
+
   - id: search
     specificity: low
     sentences:
