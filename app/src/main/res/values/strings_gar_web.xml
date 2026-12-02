@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_address_hint">Website address</string>
+    <string name="web_read_this">Read this</string>
+    <string name="web_thats_it">That\'s it</string>
+    <string name="web_done">Done</string>
+    <string name="web_learn_message">Do it once and Garble watches. Tap Read this, then a part of the page, for Garble to say it back.</string>
+    <string name="web_sign_in_message">Sign in, and Garble takes it from there</string>
+    <string name="web_show_me_message">Garble could not find %1$s. Show it how, then tap Done.</string>
+    <string name="web_learn_start">Show me</string>
+    <string name="web_learned">Got it. Say %1$s any time.</string>
+    <string name="web_learn_nothing">Nothing to save, I did not see any steps</string>
+    <string name="web_done_speech">Done</string>
+    <string name="web_stopped">Okay, stopped</string>
+    <string name="web_failed">That did not work</string>
+    <string name="skill_name_web_routines">Website routines</string>
+    <string name="skill_sentence_example_web_routines">Learn how to check my pay stub</string>
+</resources>

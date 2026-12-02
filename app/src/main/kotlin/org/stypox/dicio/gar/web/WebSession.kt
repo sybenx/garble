@@ -1,0 +1,179 @@
+package org.stypox.dicio.gar.web
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.MutableContextWrapper
+import android.util.Log
+import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.coroutines.resume
+
+/**
+ * Garble's one browser: a WebView that runs off screen and is moved into [WebHostActivity] when
+ * the user should see it, keeping the same page. Cookies stay between runs. The page never gets
+ * the location, camera or microphone.
+ */
+class WebSession private constructor(app: Context) {
+    val context = MutableContextWrapper(app)
+    private val appContext = app
+    val view: WebView
+
+    /** Requests the pages made, newest last, with their headers (to learn tokens and ids). */
+    private val requests = ArrayDeque<Pair<String, Map<String, String>>>()
+
+    /** Gets the steps the user takes on the page, while set. */
+    @Volatile var recorder: ((Step) -> Unit)? = null
+
+    @Volatile var lastLoadAt = 0L
+        private set
+    @Volatile var loading = false
+        private set
+
+    init {
+        view = WebView(context)
+        view.layout(0, 0, 1080, 2200)
+        setUp()
+    }
+
+    fun requestsSince(index: Int): List<Pair<String, Map<String, String>>> =
+        synchronized(requests) { requests.drop(index) }
+
+    fun requestCount() = synchronized(requests) { requests.size + dropped }
+    private var dropped = 0
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    private fun setUp() {
+        view.settings.javaScriptEnabled = true
+        view.settings.domStorageEnabled = true
+        view.settings.setGeolocationEnabled(false)
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+        view.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun post(key: String, value: String) {
+                if (key != "rec") return
+                val step = try {
+                    JSON.decodeFromString(Step.serializer(), value)
+                } catch (e: Exception) {
+                    Log.w(TAG, "bad recorded step", e); return
+                }
+                view.post { recorder?.invoke(step) }
+            }
+        }, "GarWeb")
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String?, callback: GeolocationPermissions.Callback?,
+            ) {
+                callback?.invoke(origin, false, false)
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                request?.deny()
+            }
+        }
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?, request: WebResourceRequest?,
+            ): WebResourceResponse? {
+                if (request != null) synchronized(requests) {
+                    requests.addLast(request.url.toString() to request.requestHeaders.orEmpty())
+                    if (requests.size > 500) { requests.removeFirst(); dropped++ }
+                }
+                return null
+            }
+
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                loading = true
+                lastLoadAt = System.currentTimeMillis()
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                loading = false
+                lastLoadAt = System.currentTimeMillis()
+                Log.d(TAG, "page ${url.substringBefore('?')}")
+                view.evaluateJavascript(WebScript.SOURCE, null)
+            }
+        }
+    }
+
+    /** Runs [code] after making sure the page script is there; returns its value, unquoted. */
+    suspend fun js(code: String): String? = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { cont ->
+            view.evaluateJavascript("${WebScript.SOURCE}\n$code") { raw ->
+                val value = try {
+                    (Json.parseToJsonElement(raw ?: "null") as? JsonPrimitive)
+                        ?.takeIf { it.isString }?.jsonPrimitive?.content
+                } catch (e: Exception) {
+                    null
+                }
+                if (cont.isActive) cont.resume(value)
+            }
+        }
+    }
+
+    suspend fun load(url: String) = withContext(Dispatchers.Main) {
+        lastLoadAt = System.currentTimeMillis()
+        loading = true
+        view.loadUrl(url)
+    }
+
+    /** Waits until no page has loaded for [quietMs] (redirects and single-page apps settle). */
+    suspend fun settle(quietMs: Long = 1500, maxMs: Long = 20_000) {
+        withTimeoutOrNull(maxMs) {
+            while (loading || System.currentTimeMillis() - lastLoadAt < quietMs) delay(200)
+        }
+    }
+
+    data class PageInfo(val url: String, val signIn: Boolean)
+
+    suspend fun page(): PageInfo {
+        val raw = js("window.__gar.page()") ?: return PageInfo("", false)
+        return try {
+            val o = Json.parseToJsonElement(raw) as kotlinx.serialization.json.JsonObject
+            PageInfo(
+                o["url"]?.jsonPrimitive?.content.orEmpty(),
+                o["signIn"]?.jsonPrimitive?.content == "true",
+            )
+        } catch (e: Exception) {
+            PageInfo("", false)
+        }
+    }
+
+    suspend fun setReadMode() = js("window.__gar.readMode=true")
+
+    /** Puts the browser back off screen. */
+    fun detach() {
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        context.baseContext = appContext
+        CookieManager.getInstance().flush()
+    }
+
+    companion object {
+        private const val TAG = "WebSession"
+        val JSON = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = false }
+
+        @Volatile private var instance: WebSession? = null
+
+        suspend fun get(context: Context): WebSession = instance ?: withContext(Dispatchers.Main) {
+            instance ?: WebSession(context.applicationContext).also { instance = it }
+        }
+
+        /** The session, if one exists already (for the activity). */
+        fun current(): WebSession? = instance
+    }
+}

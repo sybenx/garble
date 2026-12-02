@@ -107,9 +107,9 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- GAR: shows a web step's page when a site wants the user (gar/web/WebStepActivity) -->
+        <!-- GAR: shows Garble's browser for learning or helping a website routine (gar/web) -->
         <activity
-            android:name=".gar.web.WebStepActivity"
+            android:name=".gar.web.WebHostActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize" />

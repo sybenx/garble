@@ -1,0 +1,8 @@
+{
+  "phrase": "clock me in",
+  "confirm": "Clock in now?",
+  "steps": [
+    {"do": "open", "url": "https://go.paylocity.com/"},
+    {"do": "native", "name": "paylocity.punch", "args": {"punch": "in"}}
+  ]
+}
