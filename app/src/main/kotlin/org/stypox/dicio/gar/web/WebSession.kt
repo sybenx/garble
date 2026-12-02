@@ -39,6 +39,10 @@ class WebSession private constructor(app: Context) {
     /** Gets the steps the user takes on the page, while set. */
     @Volatile var recorder: ((Step) -> Unit)? = null
 
+    /** The page's address, readable from any thread. */
+    @Volatile var currentUrl: String? = null
+        private set
+
     @Volatile var lastLoadAt = 0L
         private set
     @Volatile var loading = false
@@ -51,7 +55,7 @@ class WebSession private constructor(app: Context) {
     }
 
     fun requestsSince(index: Int): List<Pair<String, Map<String, String>>> =
-        synchronized(requests) { requests.drop(index) }
+        synchronized(requests) { requests.drop((index - dropped).coerceAtLeast(0)) }
 
     fun requestCount() = synchronized(requests) { requests.size + dropped }
     private var dropped = 0
@@ -99,11 +103,13 @@ class WebSession private constructor(app: Context) {
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 loading = true
+                currentUrl = url
                 lastLoadAt = System.currentTimeMillis()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 loading = false
+                currentUrl = url
                 lastLoadAt = System.currentTimeMillis()
                 Log.d(TAG, "page ${url.substringBefore('?')}")
                 view.evaluateJavascript(WebScript.SOURCE, null)

@@ -94,7 +94,7 @@ class RoutineRunner(private val context: Context) {
     }
 
     private fun onPage(session: WebSession, step: Step): Boolean {
-        val url = session.view.url ?: return false
+        val url = session.currentUrl ?: return false
         val here = android.net.Uri.parse(url).let { "${it.host}${it.path}" }
         return step.page == null || here.trimEnd('/') == step.page.trimEnd('/')
     }

@@ -30,8 +30,10 @@ class PaylocityApi(
     private val token: String,
     private val companyId: String,
     private val employeeId: String,
+    /** The browser's cookies for go.paylocity.com: the API wants them along with the token. */
+    private val cookies: () -> String? = { null },
 ) {
-    class Unauthorized : Exception("Paylocity wants a new sign-in")
+    class Unauthorized(message: String) : Exception(message)
     class ApiError(message: String) : Exception(message)
 
     data class Punch(val id: String?, val type: String, val time: ZonedDateTime?) {
@@ -49,10 +51,17 @@ class PaylocityApi(
 
     private fun send(builder: Request.Builder, expect: Int): String {
         val req = builder.header("Authorization", "Bearer $token")
-            .header("Accept", "application/json").build()
+            .header("Accept", "application/json")
+            // what the site's own page sends
+            .header("Origin", "https://go.paylocity.com")
+            .header("Referer", "https://go.paylocity.com/home")
+            .header("User-Agent", USER_AGENT)
+            .apply { cookies()?.let { header("Cookie", it) } }
+            .build()
         http.newCall(req).execute().use { resp ->
             val body = resp.body?.string().orEmpty()
-            if (resp.code == 401) throw Unauthorized()
+            if (resp.code == 401 || resp.code == 403)
+                throw Unauthorized("${resp.code} for ${req.url.encodedPath}: ${body.take(300)}")
             if (resp.code != expect) throw ApiError("Paylocity answered ${resp.code}: ${body.take(300)}")
             return body
         }
@@ -89,6 +98,8 @@ class PaylocityApi(
 
     companion object {
         const val BASE = "https://go.paylocity.com/api-gw"
+        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 15; Pixel 9a) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
         /** Punch types after which you are on the clock. */
         val ON_CLOCK = setOf("clockIn", "clockInTransfer", "endLunch", "endLunchTransfer", "transfer")

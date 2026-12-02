@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 object PaylocitySteps {
     private const val TAG = "PaylocitySteps"
     private val IDS = Regex("/companies/([^/?]+)/employees/([^/?]+)")
+    private val COOKIES = { android.webkit.CookieManager.getInstance().getCookie("https://go.paylocity.com/") }
     private val HTTP = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
 
     sealed interface Outcome {
@@ -34,21 +35,52 @@ object PaylocitySteps {
     private fun learn(store: PaylocityStore, session: WebSession, since: Int): Boolean {
         var fresh = false
         for ((url, headers) in session.requestsSince(since)) {
-            if (!url.startsWith(PaylocityApi.BASE)) continue
-            IDS.find(url)?.let { store.companyId = it.groupValues[1]; store.employeeId = it.groupValues[2] }
+            if (!url.contains("paylocity.com")) continue
+            IDS.find(url)?.let {
+                if (store.companyId != it.groupValues[1] || store.employeeId != it.groupValues[2])
+                    Log.d(TAG, "ids ${it.groupValues[1]}/${it.groupValues[2]} from ${url.substringBefore('?')}")
+                store.companyId = it.groupValues[1]; store.employeeId = it.groupValues[2]
+            }
             val auth = headers.entries.firstOrNull { it.key.equals("Authorization", true) }?.value
-            if (auth != null && auth.startsWith("Bearer ", true)) {
+            if (auth != null && auth.startsWith("Bearer ", true) && url.startsWith(PaylocityApi.BASE + "/time/")) {
+                // only the time API's requests: other parts of the site (userinfo) use other tokens
+                if (!fresh) Log.d(TAG, "page token from ${url.substringBefore('?')}")
                 store.token = auth.substring(7).trim(); fresh = true
             }
         }
         return fresh
     }
 
-    private fun api(context: Context, session: WebSession, since: Int): PaylocityApi? {
+    @Volatile private var lastAuthTry = 0L
+
+    /**
+     * The API once there is a token and the ids: from the store, from the page's own requests, or
+     * by asking the site for a token with the browser's cookies (tried at most every 8 seconds,
+     * as this is polled while the user signs in).
+     */
+    private suspend fun api(context: Context, session: WebSession, since: Int): PaylocityApi? {
         val store = PaylocityStore(context)
         learn(store, session, since)
+        // not while the user is on the sign-in pages: a second visit there could spoil their form
+        val onSignIn = session.currentUrl?.contains("access.paylocity.com") == true
+        if (store.token == null && !onSignIn && System.currentTimeMillis() - lastAuthTry > 8_000) {
+            lastAuthTry = System.currentTimeMillis()
+            PaylocityAuth.token(context, HTTP)?.let { t ->
+                store.token = t
+                PaylocityAuth.idsFromToken(t)?.let { (c, e) ->
+                    if (store.companyId == null) store.companyId = c
+                    if (store.employeeId == null) store.employeeId = e
+                }
+            }
+        }
         val token = store.token ?: return null
-        return PaylocityApi(HTTP, token, store.companyId ?: return null, store.employeeId ?: return null)
+        val company = store.companyId
+        val employee = store.employeeId
+        if (company == null || employee == null) {
+            Log.w(TAG, "token but no ids yet; claims: ${PaylocityAuth.claims(token)}")
+            return null
+        }
+        return PaylocityApi(HTTP, token, company, employee, COOKIES)
     }
 
     private fun speak(context: Context, outcome: Outcome) =
@@ -63,12 +95,36 @@ object PaylocitySteps {
         override suspend fun run(
             context: Context, session: WebSession, since: Int, args: Map<String, String>,
         ): String {
-            val api = api(context, session, since) ?: return speak(context, Outcome.Failed(null))
+            val api = api(context, session, since) ?: run {
+                Log.w(TAG, "no token or ids after the sign-in")
+                return speak(context, Outcome.Failed(null))
+            }
             val outcome = try {
                 withContext(Dispatchers.IO) { go(api, args) }
             } catch (e: PaylocityApi.Unauthorized) {
-                PaylocityStore(context).token = null
-                Outcome.Failed(e)
+                Log.w(TAG, "Paylocity turned the token down: ${e.message}")
+                val store = PaylocityStore(context)
+                val failed = store.token
+                store.token = null
+                // wait for the page's own time requests to show the token they use
+                var fresh: String? = null
+                repeat(50) {
+                    if (fresh == null) {
+                        learn(store, session, since)
+                        fresh = store.token?.takeIf { it != failed }
+                        if (fresh == null) delay(300)
+                    }
+                }
+                val token = fresh
+                if (token == null) Outcome.Failed(e) else try {
+                    withContext(Dispatchers.IO) {
+                        go(PaylocityApi(HTTP, token, store.companyId!!, store.employeeId!!, COOKIES), args)
+                    }
+                } catch (e2: Exception) {
+                    Log.w(TAG, "page token failed too", e2)
+                    store.token = null
+                    Outcome.Failed(e2)
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "paylocity step failed", e)
                 Outcome.Failed(e)
