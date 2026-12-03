@@ -31,7 +31,8 @@ import kotlin.coroutines.resume
 class WebSession private constructor(app: Context) {
     val context = MutableContextWrapper(app)
     private val appContext = app
-    val view: WebView
+    var view: WebView
+        private set
 
     /** Requests the pages made, newest last, with their headers (to learn tokens and ids). */
     private val requests = ArrayDeque<Pair<String, Map<String, String>>>()
@@ -101,6 +102,30 @@ class WebSession private constructor(app: Context) {
                     if (requests.size > 500) { requests.removeFirst(); dropped++ }
                 }
                 return null
+            }
+
+            /**
+             * Android kills the page's renderer when the phone is short on memory; the WebView
+             * then stays blank (seen on the phone). A new one takes its place, on the same page,
+             * where the old one was shown.
+             */
+            override fun onRenderProcessGone(
+                gone: WebView?, detail: android.webkit.RenderProcessGoneDetail?,
+            ): Boolean {
+                Log.w(TAG, "page renderer gone (crash=${detail?.didCrash()}), starting a new one")
+                val old = this@WebSession.view
+                val url = currentUrl
+                val parent = old.parent as? android.view.ViewGroup
+                val index = parent?.indexOfChild(old) ?: -1
+                val params = old.layoutParams
+                parent?.removeView(old)
+                old.destroy()
+                this@WebSession.view = WebView(context)
+                this@WebSession.view.layout(0, 0, 1080, 2200)
+                setUp()
+                if (parent != null) parent.addView(this@WebSession.view, index, params)
+                if (url != null && url != "about:blank") this@WebSession.view.loadUrl(url)
+                return true
             }
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
