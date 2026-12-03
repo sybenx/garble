@@ -43,7 +43,8 @@ class RoutineRunner(private val context: Context) {
 
                     "native" -> {
                         val native = NativeStep.ALL[step.name] ?: error("unknown step ${step.name}")
-                        if (!waitFor(15_000) { native.ready(context, session, since) }) {
+                        // the site often gets its pass by itself in a while: only then ask the user
+                        if (!waitFor(40_000) { native.ready(context, session, since) }) {
                             val learned = help(session, R.string.web_sign_in_message, null, secrets) {
                                 native.ready(context, session, since)
                             } ?: return Result.Stopped
@@ -88,7 +89,7 @@ class RoutineRunner(private val context: Context) {
             session.settle(quietMs = 800, maxMs = 5_000)
             var top = 0
             routine.show?.let { text ->
-                session.setHeight(6000)
+                session.setHeight(PICTURE_LAYOUT_HEIGHT)
                 delay(1500)
                 var found: String? = null
                 waitFor(6_000) {
@@ -96,7 +97,8 @@ class RoutineRunner(private val context: Context) {
                     found?.startsWith("ok") == true
                 }
                 Log.d(TAG, "show '$text': $found")
-                top = found?.split(':')?.getOrNull(1)?.toIntOrNull() ?: 0
+                top = (found?.split(':')?.getOrNull(1)?.toIntOrNull() ?: 0)
+                    .coerceAtMost(PICTURE_LAYOUT_HEIGHT - 2000)
             }
             val picture = session.snapshot(top)
             session.setHeight(2200)
@@ -171,6 +173,9 @@ class RoutineRunner(private val context: Context) {
 
     companion object {
         private const val TAG = "RoutineRunner"
+
+        /** How tall the hidden page is laid out for the picture, so the part it shows is drawn. */
+        private const val PICTURE_LAYOUT_HEIGHT = 12_000
 
         suspend fun waitFor(ms: Long, check: suspend () -> Boolean): Boolean =
             withTimeoutOrNull(ms) {
