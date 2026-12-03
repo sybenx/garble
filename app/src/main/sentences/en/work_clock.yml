@@ -2,6 +2,9 @@ clock_in:
   - clock|punch|sign|check me? in (at|for)? work?
   - start my? (shift|workday|work day)
 
+clock_in_as:
+  - clock|punch|sign|check me? in (at|for)? work? as .role.
+
 clock_out:
   - clock|punch|sign|check me? out (at|for|of)? work?
   - end|finish my? (shift|workday|work day)
@@ -10,3 +13,7 @@ status:
   - am i clocked|punched in|out
   - am i on the clock
   - did i clock|punch in|out
+
+options:
+  - what can i clock|punch in as
+  - what are my clock|punch in options|choices

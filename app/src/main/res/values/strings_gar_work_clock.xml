@@ -3,6 +3,9 @@
     <string name="skill_name_work_clock">Work clock</string>
     <string name="skill_sentence_example_work_clock">Clock me in</string>
     <string name="work_clock_ask_in">Clock in now?</string>
+    <string name="work_clock_ask_in_as">Clock in as %1$s?</string>
+    <string name="work_clock_ask_as">Clock in as what? %1$s. Say clock me in as, then your pick.</string>
+    <string name="work_clock_options">Your clock in choices: %1$s. Say clock me in as, then your pick.</string>
     <string name="work_clock_ask_out">Clock out now?</string>
     <string name="work_clock_in_at">Clocked in at %1$s</string>
     <string name="work_clock_out_at">Clocked out at %1$s</string>

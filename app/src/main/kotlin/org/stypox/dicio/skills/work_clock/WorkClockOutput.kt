@@ -35,5 +35,7 @@ object WorkClockOutput {
             str(if (outcome.clockIn) R.string.work_clock_not_offered_in else R.string.work_clock_not_offered_out, null)
         PaylocitySteps.Outcome.NotShowing -> str(R.string.work_clock_not_showing, null)
         is PaylocitySteps.Outcome.Failed -> str(R.string.work_clock_failed, null)
+        is PaylocitySteps.Outcome.Options -> str(R.string.work_clock_options, outcome.text)
+        is PaylocitySteps.Outcome.NoChoice -> str(R.string.work_clock_ask_as, outcome.options)
     }
 }

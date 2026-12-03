@@ -84,8 +84,13 @@ skills:
     specificity: high
     sentences:
       - id: clock_in
+      - id: clock_in_as
+        captures:
+          - id: role
+            type: string
       - id: clock_out
       - id: status
+      - id: options
 
   - id: search
     specificity: low

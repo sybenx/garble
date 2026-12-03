@@ -1,0 +1,7 @@
+{
+  "phrase": "what can i clock in as",
+  "steps": [
+    {"do": "open", "url": "https://go.paylocity.com/"},
+    {"do": "native", "name": "paylocity.options"}
+  ]
+}

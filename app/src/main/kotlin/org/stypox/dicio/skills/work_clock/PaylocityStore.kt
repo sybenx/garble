@@ -29,6 +29,20 @@ class PaylocityStore(context: Context) {
         get() = prefs.getString("employee_id", null)
         set(value) { prefs.edit().putString("employee_id", value).apply() }
 
+    /** The clock-in form's choices as Paylocity last listed them (its raw answer). */
+    var costCentersJson: String?
+        get() = prefs.getString("cost_centers", null)
+        set(value) { prefs.edit().putString("cost_centers", value).apply() }
+
+    val costCenters: List<PaylocityApi.CostCenter>?
+        get() = costCentersJson?.let { runCatching { PaylocityApi.parseCostCenters(it) }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }
+
+    /** The cost center ids of the last clock-in Garble sent. */
+    var lastClockIn: List<String>
+        get() = prefs.getString("last_clock_in", null)?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+        set(value) { prefs.edit().putString("last_clock_in", value.joinToString(",")).apply() }
+
     /** The bearer token the site's own page used, while it is still good. */
     var token: String?
         get() {

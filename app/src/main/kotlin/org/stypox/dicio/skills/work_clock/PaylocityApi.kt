@@ -42,6 +42,9 @@ class PaylocityApi(
 
     data class Action(val type: String, val costCenters: JsonArray, val blocked: Boolean)
 
+    /** One choice on the clock-in form: [level] is its dropdown (e.g. flex code, role). */
+    data class CostCenter(val id: String, val name: String, val code: String, val level: Int, val isDefault: Boolean)
+
     private fun get(path: String, query: Map<String, String> = emptyMap()): String {
         val url = (BASE + path).toHttpUrl().newBuilder().apply {
             query.forEach { (k, v) -> addQueryParameter(k, v) }
@@ -80,6 +83,12 @@ class PaylocityApi(
     }
 
     fun actions(): List<Action> = parseActions(get("/time/v2$employee/punchActions"))
+
+    /** The choices on this employee's clock-in form (what Paylocity's own time page asks for). */
+    fun costCenters(): List<CostCenter> = parseCostCenters(costCentersJson())
+
+    fun costCentersJson(): String =
+        get("/time/v2$employee/costCenterAssignments", mapOf("fields" to "id,isDefault,name,code,level"))
 
     fun punch(type: String, costCenters: JsonArray) {
         val body = buildJsonObject {
@@ -126,6 +135,32 @@ class PaylocityApi(
                     blocked = (o["restrictions"] as? JsonArray)?.isNotEmpty() == true,
                 )
             }
+
+        /** A plain list, or {"Items": [...]} (both seen in Paylocity's own page code). */
+        fun parseCostCenters(body: String): List<CostCenter> {
+            val root = Json.parseToJsonElement(body)
+            val items = root as? JsonArray
+                ?: (root.jsonObject["Items"] ?: root.jsonObject["items"]) as? JsonArray
+                ?: JsonArray(emptyList())
+            return items.mapNotNull { e ->
+                val o = e as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
+                val level = o["level"].let { l ->
+                    (l as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toIntOrNull()
+                        ?: (l as? kotlinx.serialization.json.JsonObject)?.let { lo ->
+                            (lo["level"] ?: lo["number"] ?: lo["id"])?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+                        }
+                        ?: 0
+                }
+                CostCenter(
+                    id = str("id") ?: return@mapNotNull null,
+                    name = str("name").orEmpty().trim(),
+                    code = str("code").orEmpty().trim(),
+                    level = level,
+                    isDefault = str("isDefault") == "true",
+                )
+            }
+        }
 
         /** Times come with an offset, as UTC, or as local wall time. */
         fun parseTime(s: String, zone: ZoneId): ZonedDateTime? = try {

@@ -5,6 +5,8 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
 import org.stypox.dicio.gar.web.NativeStep
 import org.stypox.dicio.gar.web.WebSession
@@ -29,6 +31,10 @@ object PaylocitySteps {
         data class NotOffered(val clockIn: Boolean) : Outcome
         data object NotShowing : Outcome
         data class Failed(val error: Throwable?) : Outcome
+        /** The clock-in form's choices, for "what can I clock in as". */
+        data class Options(val text: String) : Outcome
+        /** A clock-in without a full, current pick of cost centers: nothing was sent. */
+        data class NoChoice(val options: String) : Outcome
     }
 
     /** Learns the token and ids from the page's requests since the routine started. */
@@ -100,7 +106,7 @@ object PaylocitySteps {
                 return speak(context, Outcome.Failed(null))
             }
             val outcome = try {
-                withContext(Dispatchers.IO) { go(api, args) }
+                withContext(Dispatchers.IO) { go(api, args, PaylocityStore(context)) }
             } catch (e: PaylocityApi.Unauthorized) {
                 Log.w(TAG, "Paylocity turned the token down: ${e.message}")
                 val store = PaylocityStore(context)
@@ -118,7 +124,7 @@ object PaylocitySteps {
                 val token = fresh
                 if (token == null) Outcome.Failed(e) else try {
                     withContext(Dispatchers.IO) {
-                        go(PaylocityApi(HTTP, token, store.companyId!!, store.employeeId!!, COOKIES), args)
+                        go(PaylocityApi(HTTP, token, store.companyId!!, store.employeeId!!, COOKIES), args, store)
                     }
                 } catch (e2: Exception) {
                     Log.w(TAG, "page token failed too", e2)
@@ -132,15 +138,41 @@ object PaylocitySteps {
             return speak(context, outcome)
         }
 
-        abstract suspend fun go(api: PaylocityApi, args: Map<String, String>): Outcome
+        abstract suspend fun go(api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome
     }
 
     val Status: NativeStep = object : Base() {
-        override suspend fun go(api: PaylocityApi, args: Map<String, String>) = Outcome.Status(api.lastPunch())
+        override suspend fun go(api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome {
+            val last = api.lastPunch()
+            refreshChoices(api, store)
+            return Outcome.Status(last)
+        }
+    }
+
+    /** Keeps the clock-in form's choices current, so "clock me in" can ask with them. */
+    private fun refreshChoices(api: PaylocityApi, store: PaylocityStore): List<PaylocityApi.CostCenter>? =
+        try {
+            val body = api.costCentersJson()
+            val list = PaylocityApi.parseCostCenters(body)
+            Log.d(TAG, "clock-in choices: ${list.map { "L${it.level} ${it.name} (${it.code}) ${it.id}${if (it.isDefault) " default" else ""}" }}")
+            if (list.isNotEmpty()) store.costCentersJson = body
+            list
+        } catch (e: PaylocityApi.Unauthorized) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "could not read the clock-in choices", e)
+            null
+        }
+
+    val Options: NativeStep = object : Base() {
+        override suspend fun go(api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome {
+            val list = refreshChoices(api, store) ?: return Outcome.Failed(null)
+            return Outcome.Options(WorkClockChoice.listAll(list))
+        }
     }
 
     val Punch: NativeStep = object : Base() {
-        override suspend fun go(api: PaylocityApi, args: Map<String, String>): Outcome {
+        override suspend fun go(api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome {
             val clockIn = args["punch"] == "in"
             val before = api.lastPunch()
             if ((before?.onClock == true) == clockIn) return Outcome.Already(clockIn, before?.time)
@@ -149,12 +181,25 @@ object PaylocitySteps {
             val wanted = if (clockIn) PaylocityApi.CLOCK_IN else listOf("clockOut")
             val action = wanted.firstNotNullOfOrNull { t -> actions.firstOrNull { it.type == t && !it.blocked } }
                 ?: return Outcome.NotOffered(clockIn)
+            // clock-in: exactly the cost centers the user confirmed, checked against the form's
+            // current choices (one per level); never Paylocity's defaults
+            val costCenters = if (!clockIn) action.costCenters else {
+                val ids = args["cost_centers"]?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+                val choices = refreshChoices(api, store) ?: return Outcome.Failed(null)
+                val pick = WorkClockChoice.pick(choices, null, ids)
+                if (!pick.complete || pick.ids.toSet() != ids.toSet()) {
+                    Log.w(TAG, "clock-in choice $ids does not fit the form's choices; not sent")
+                    return Outcome.NoChoice(WorkClockChoice.listOptions(choices))
+                }
+                JsonArray(pick.ids.map(::JsonPrimitive))
+            }
             if (args["dry_run"] == "true") {
-                Log.d(TAG, "dry run: would send ${action.type} ${action.costCenters}")
+                Log.d(TAG, "dry run: would send ${action.type} $costCenters")
                 return Outcome.Status(before)
             }
             // sent once, never resent
-            api.punch(action.type, action.costCenters)
+            api.punch(action.type, costCenters)
+            if (clockIn) store.lastClockIn = costCenters.map { (it as JsonPrimitive).content }
             repeat(6) {
                 delay(1000)
                 val after = api.lastPunch()

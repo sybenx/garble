@@ -18,6 +18,7 @@ interface NativeStep {
             mapOf(
                 "paylocity.punch" to org.stypox.dicio.skills.work_clock.PaylocitySteps.Punch,
                 "paylocity.status" to org.stypox.dicio.skills.work_clock.PaylocitySteps.Status,
+                "paylocity.options" to org.stypox.dicio.skills.work_clock.PaylocitySteps.Options,
             )
         }
     }
