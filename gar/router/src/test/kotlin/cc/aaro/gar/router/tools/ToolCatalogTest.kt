@@ -109,6 +109,7 @@ class ToolCatalogTest : StringSpec({
             "stopwatch", "date_query", "song_identify",
             "media_play", // gar:media
             "weather", // gar:weather
+            "work_clock", // gar:work_clock (Paylocity)
         )
         val timer = catalog.byName("timer_set")!!
         timer.sentence shouldBe SentenceMapping.Fixed("set", listOf("duration", "name"))

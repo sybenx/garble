@@ -29,6 +29,11 @@ data class CompletionRequest(
     val maxTokens: Int,
     /** Generation stops after any of these strings is produced (it is included in the text). */
     val stopStrings: List<String>,
+    /**
+     * Also measure how sure the model was ([Completion.confidence], [Completion.margin]). Slower
+     * per token (the grammar is applied to the whole vocabulary), so for short picks only.
+     */
+    val score: Boolean = false,
 )
 
 data class Completion(
@@ -41,6 +46,16 @@ data class Completion(
     val prefillMillis: Long,
     val generateMillis: Long,
     val stopReason: StopReason,
+    /**
+     * With [CompletionRequest.score]: the probability of the generated text among what the
+     * grammar allows (for a pick from a list, the chosen item's share), else null.
+     */
+    val confidence: Float? = null,
+    /**
+     * With [CompletionRequest.score]: the smallest lead of a chosen token over the runner-up, 0
+     * to 1; near 0 means the model nearly chose something else. Else null.
+     */
+    val margin: Float? = null,
 )
 
 enum class StopReason { END_OF_GENERATION, STOP_STRING, MAX_TOKENS, CANCELLED }

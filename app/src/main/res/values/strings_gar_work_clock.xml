@@ -21,5 +21,8 @@
     <string name="work_clock_not_showing">Paylocity took it, but your timecard does not show it yet</string>
     <string name="work_clock_sign_in">Paylocity still needs you to sign in</string>
     <string name="work_clock_failed">Could not reach Paylocity</string>
+    <string name="work_clock_shortcut_in">Clock in</string>
+    <string name="work_clock_shortcut_out">Clock out</string>
+    <string name="work_clock_shortcut_status">Am I clocked in?</string>
     <string name="work_clock_cancelled">Okay, not now</string>
 </resources>

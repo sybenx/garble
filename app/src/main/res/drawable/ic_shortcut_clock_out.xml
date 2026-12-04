@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GAR: launcher shortcut "Clock out": a clock, on a filled circle -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#C62828" android:pathData="M24,0a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M24,11a13,13 0,1 0,0 26a13,13 0,1 0,0 -26zM24,34a10,10 0,1 1,0 -20a10,10 0,1 1,0 20zM25.5,17h-3v8.6l6.6,4 1.5,-2.5 -5.1,-3z" />
+</vector>

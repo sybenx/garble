@@ -43,6 +43,9 @@ interface GarEntryPoint {
     /** For the owner's contact of "text myself" (`OwnContact`), which skills look up. */
     fun garSettings(): DataStore<GarSettings>
 
+    /** For skills that ask the on-device model to choose from a list ([GarModelManager.pickOne]). */
+    fun garModelManager(): org.stypox.dicio.gar.model.GarModelManager
+
     /** For "keep the screen on" over the lock screen while the user talks to GAR. */
     fun sttInputDevice(): SttInputDeviceWrapper
 }

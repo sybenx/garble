@@ -55,6 +55,8 @@ class VoiceTurns(
     /** Each line once it is in the log, on [io] (the starter chips' index). */
     private val written: (String) -> Unit = {},
 ) {
+    private val snags = VoiceSnags()
+
     @Volatile
     var enabled = false
         set(value) {
@@ -462,6 +464,26 @@ class VoiceTurns(
         }
     }
 
+    /** The on-device model chose for a skill in [turn] (see [VoiceRecord.pickFor]). */
+    fun modelPicked(turn: VoiceTurn, what: String, picked: Boolean, confidence: Float?, margin: Float?) =
+        safe(Unit) {
+            turn.update {
+                it.pickFor = what
+                it.picked = picked
+                it.pickConfidence = confidence
+                it.pickMargin = margin
+            }
+            if (margin != null && margin < VoiceSignals.UNSURE_MARGIN) {
+                markSuspect(turn, listOf(VoiceSignals.UNSURE_PICK), null)
+            }
+        }
+
+    /** A skill could not use part of [turn]'s input ([what], e.g. "work_clock: role"). */
+    fun skillMissed(turn: VoiceTurn, what: String) = safe(Unit) {
+        turn.update { it.skillMissed = what }
+        markSuspect(turn, listOf(VoiceSignals.SKILL_MISSED), null)
+    }
+
     private fun write(turn: VoiceTurn) {
         io.execute {
             safe(Unit) {
@@ -472,6 +494,13 @@ class VoiceTurns(
                     turn.written = true
                     if (stale(turn)) {
                         return@execute
+                    }
+                    val r = turn.record
+                    if (r.suspect.isNotEmpty()) {
+                        val start = r.startMono
+                        val place = snags.place(r.id, start, r.endMono ?: start)
+                        r.snag = place.snag
+                        r.snagTurn = place.turn
                     }
                     Pair(turn.record.toJson().toString(), summary(turn.record))
                 }
@@ -537,6 +566,7 @@ class VoiceTurns(
         editing = null
         silentWindows = 0
         hallucinatedWindows = 0
+        snags.reset()
     }
 
     /** Call with [lock] held. */
@@ -625,6 +655,15 @@ class VoiceTurns(
             if (r.suspect.isNotEmpty()) {
                 parts.add("suspect=" + r.suspect.joinToString(","))
             }
+            r.skillMissed?.let { parts.add("skill_missed=" + it.replace(' ', '_')) }
+            r.pickFor?.let {
+                parts.add(
+                    "pick=" + (if (r.picked == true) "used" else "unsure") +
+                        (r.pickConfidence?.let { c -> String.format(Locale.ROOT, "/conf=%.2f", c) } ?: "") +
+                        (r.pickMargin?.let { m -> String.format(Locale.ROOT, "/margin=%.2f", m) } ?: "")
+                )
+            }
+            r.snag?.let { parts.add("snag=$it#${r.snagTurn}") }
             return parts.joinToString(" ")
         }
     }

@@ -24,7 +24,11 @@ internal object LlamaNative {
     const val COMPLETE_GENERATED = 2
     const val COMPLETE_PREFILL_MICROS = 3
     const val COMPLETE_GENERATE_MICROS = 4
-    const val COMPLETE_STATS = 5
+    /** With `score`: the text's probability among what the grammar allows, x1e6; else -1. */
+    const val COMPLETE_CONFIDENCE_PPM = 5
+    /** With `score`: the smallest lead of a chosen token over the runner-up, x1e6; else -1. */
+    const val COMPLETE_MARGIN_PPM = 6
+    const val COMPLETE_STATS = 7
 
     // stop reasons
     const val STOP_END_OF_GENERATION = 0L
@@ -97,6 +101,7 @@ internal object LlamaNative {
         grammar: ByteArray?,
         maxTokens: Int,
         stopStrings: Array<ByteArray>,
+        score: Boolean,
         stats: LongArray,
     ): ByteArray?
 }

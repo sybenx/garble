@@ -5,6 +5,8 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
+import org.stypox.dicio.gar.voicelog.GarVoiceLog
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
@@ -95,6 +97,47 @@ object PaylocitySteps {
             if (arg == null) context.getString(id) else context.getString(id, arg)
         }
 
+    /** The on-device model's choice among [labels] for what was said, or null. */
+    private suspend fun modelPick(context: Context, said: String, labels: List<String>): String? = try {
+        modelPickScored(context, said, labels)?.also {
+            GarVoiceLog.modelPicked("work_clock: role", it.sure, it.confidence, it.margin)
+            Log.d(TAG, "model pick sure=${it.sure}")
+        }?.takeIf { it.sure }?.label
+    } catch (e: Exception) {
+        Log.w(TAG, "model pick failed", e)
+        null
+    }
+
+    private suspend fun modelPickScored(
+        context: Context, said: String, labels: List<String>,
+    ): org.stypox.dicio.gar.model.GarModelManager.Pick? = try {
+        val entry = dagger.hilt.android.EntryPointAccessors.fromApplication(
+            context.applicationContext, org.stypox.dicio.gar.GarEntryPoint::class.java,
+        )
+        entry.garModelManager().pickOne(
+            entry.garSettings().data.first(),
+            task = "You match what someone said to one of their clock-in choices at work (job roles and " +
+                "codes). Pick the choice they meant; plurals and loose wording are fine (\"drivers\" is " +
+                "\"Driver\").",
+            request = "clock me in as $said",
+            options = labels,
+        )
+    } catch (e: Exception) {
+        Log.w(TAG, "model pick failed", e)
+        null
+    }
+
+    /** Flips the launcher's clock button to what comes next. */
+    private fun shortcutsFor(context: Context, outcome: Outcome) {
+        val on = when (outcome) {
+            is Outcome.Punched -> outcome.clockIn
+            is Outcome.Already -> outcome.clockIn
+            is Outcome.Status -> outcome.last?.onClock ?: return
+            else -> return
+        }
+        WorkClockShortcuts.update(context, on)
+    }
+
     private abstract class Base : NativeStep {
         override suspend fun ready(context: Context, session: WebSession, since: Int) =
             api(context, session, since) != null
@@ -107,7 +150,8 @@ object PaylocitySteps {
                 return speak(context, Outcome.Failed(null))
             }
             val outcome = try {
-                withContext(Dispatchers.IO) { go(api, args, PaylocityStore(context)) }
+                withContext(Dispatchers.IO) { go(context, api, args, PaylocityStore(context)) }
+                    .also { shortcutsFor(context, it) }
             } catch (e: PaylocityApi.Unauthorized) {
                 Log.w(TAG, "Paylocity turned the token down: ${e.message}")
                 val store = PaylocityStore(context)
@@ -125,8 +169,8 @@ object PaylocitySteps {
                 val token = fresh
                 if (token == null) Outcome.Failed(e) else try {
                     withContext(Dispatchers.IO) {
-                        go(PaylocityApi(HTTP, token, store.companyId!!, store.employeeId!!, COOKIES), args, store)
-                    }
+                        go(context, PaylocityApi(HTTP, token, store.companyId!!, store.employeeId!!, COOKIES), args, store)
+                    }.also { shortcutsFor(context, it) }
                 } catch (e2: Exception) {
                     Log.w(TAG, "page token failed too", e2)
                     store.token = null
@@ -139,11 +183,11 @@ object PaylocitySteps {
             return speak(context, outcome)
         }
 
-        abstract suspend fun go(api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome
+        abstract suspend fun go(context: Context, api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome
     }
 
     val Status: NativeStep = object : Base() {
-        override suspend fun go(api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome {
+        override suspend fun go(context: Context, api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome {
             val last = api.lastPunch()
             refreshChoices(api, store)
             return Outcome.Status(last)
@@ -166,14 +210,14 @@ object PaylocitySteps {
         }
 
     val Options: NativeStep = object : Base() {
-        override suspend fun go(api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome {
+        override suspend fun go(context: Context, api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome {
             val list = refreshChoices(api, store) ?: return Outcome.Failed(null)
             return Outcome.Options(WorkClockChoice.listAll(list))
         }
     }
 
     val Punch: NativeStep = object : Base() {
-        override suspend fun go(api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome {
+        override suspend fun go(context: Context, api: PaylocityApi, args: Map<String, String>, store: PaylocityStore): Outcome {
             val clockIn = args["punch"] == "in"
             val before = api.lastPunch()
             if ((before?.onClock == true) == clockIn) return Outcome.Already(clockIn, before?.time)
@@ -186,8 +230,25 @@ object PaylocitySteps {
             var described: String? = null
             val costCenters = if (!clockIn) action.costCenters else {
                 val choices = refreshChoices(api, store) ?: return Outcome.Failed(null)
-                val pick = WorkClockChoice.pick(choices, args["role"]?.takeIf { it.isNotBlank() })
-                Log.d(TAG, "clock-in pick ${pick.ids} open ${pick.open} (said '${args["role"]}')")
+                val said = args["role"]?.takeIf { it.isNotBlank() }
+                var pick = WorkClockChoice.pick(choices, said)
+                if (said != null && (pick.unused.isNotEmpty() || !pick.complete)) {
+                    // words the options don't have ("trucker"), or a half name: the on-device
+                    // model chooses from the real options, and the answer says what it chose
+                    val chosen = modelPick(context, said, WorkClockChoice.choiceLabels(choices))
+                    if (chosen != null) {
+                        Log.d(TAG, "model picked an option for the role")
+                        pick = WorkClockChoice.pick(choices, "$said $chosen").copy(unused = emptySet(), heard = true)
+                    } else {
+                        GarVoiceLog.skillMissed("work_clock: role")
+                    }
+                }
+                Log.d(TAG, "clock-in pick ${pick.ids} open ${pick.open} unused ${pick.unused.size} (said '$said')")
+                // a role was asked for but none of it fit: ask, rather than clock in as Unallocated
+                if (said != null && !pick.heard) {
+                    store.askedChoiceAt = System.currentTimeMillis()
+                    return Outcome.NoChoice(WorkClockChoice.listOptions(choices))
+                }
                 if (!pick.complete) {
                     store.askedChoiceAt = System.currentTimeMillis()
                     return Outcome.NoChoice(WorkClockChoice.listOptions(choices, pick.open))

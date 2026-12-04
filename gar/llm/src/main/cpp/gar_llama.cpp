@@ -56,7 +56,9 @@ constexpr int COMPLETE_SUFFIX_TOKENS = 1;
 constexpr int COMPLETE_GENERATED = 2;      // sampled tokens, including a final end-of-generation token
 constexpr int COMPLETE_PREFILL_MICROS = 3;
 constexpr int COMPLETE_GENERATE_MICROS = 4;
-constexpr int COMPLETE_STATS = 5;
+constexpr int COMPLETE_CONFIDENCE_PPM = 5; // with `score`: P(the text) among what the grammar allows, x1e6; else -1
+constexpr int COMPLETE_MARGIN_PPM = 6;     // with `score`: smallest lead of a chosen token over the runner-up, x1e6; else -1
+constexpr int COMPLETE_STATS = 7;
 
 bool g_verbose = false;
 thread_local std::string t_last_error;     // reported to Kotlin through lastError()
@@ -297,13 +299,56 @@ int32_t decode(GarLlama & g, const llama_token * tokens, size_t n, llama_pos pos
     return 0;
 }
 
+// How sure one sampling step was: the chosen token's and the runner-up's probability among the
+// tokens the grammar allows (softmax over those only).
+struct StepScore {
+    float chosen = 1.0f;
+    float second = 0.0f;
+};
+
 // Greedy sampling with grammar rejection sampling: the most likely token is checked against the
 // grammar on its own, and only if the grammar rejects it is the grammar applied to the whole
 // vocabulary (which is slow with 150k-260k tokens). Returns LLAMA_TOKEN_NULL if no token is allowed.
-llama_token sample(GarLlama & g, llama_sampler * grammar) {
+// With `score`, the grammar is always applied to the whole vocabulary, to fill it in (for short
+// picks only).
+llama_token sample(GarLlama & g, llama_sampler * grammar, StepScore * score = nullptr) {
     const float * logits = llama_get_logits_ith(g.ctx, -1);
     if (logits == nullptr) {
         return LLAMA_TOKEN_NULL;
+    }
+    if (score != nullptr) {
+        for (llama_token i = 0; i < g.n_vocab; ++i) {
+            g.candidates[static_cast<size_t>(i)] = { i, logits[i], 0.0f };
+        }
+        llama_token_data_array all = { g.candidates.data(), g.candidates.size(), -1, false };
+        if (grammar != nullptr) {
+            llama_sampler_apply(grammar, &all);
+        }
+        llama_token best = LLAMA_TOKEN_NULL;
+        float top = -INFINITY, runner = -INFINITY;
+        for (size_t i = 0; i < all.size; ++i) {
+            const float l = all.data[i].logit;
+            if (l > top) {
+                runner = top;
+                top = l;
+                best = all.data[i].id;
+            } else if (l > runner) {
+                runner = l;
+            }
+        }
+        if (best == LLAMA_TOKEN_NULL) {
+            return best;
+        }
+        double sum = 0.0;
+        for (size_t i = 0; i < all.size; ++i) {
+            if (all.data[i].logit != -INFINITY) {
+                sum += std::exp(static_cast<double>(all.data[i].logit - top));
+            }
+        }
+        score->chosen = static_cast<float>(1.0 / sum);
+        score->second = runner == -INFINITY ? 0.0f
+                : static_cast<float>(std::exp(static_cast<double>(runner - top)) / sum);
+        return best;
     }
     llama_token best = 0;
     for (llama_token i = 1; i < g.n_vocab; ++i) {
@@ -607,13 +652,18 @@ Java_cc_aaro_gar_llm_LlamaNative_savePrefix(JNIEnv * env, jclass, jlong handle, 
 // GBNF grammar. Returns the generated text (also when cancelled), or null on errors.
 JNIEXPORT jbyteArray JNICALL
 Java_cc_aaro_gar_llm_LlamaNative_complete(JNIEnv * env, jclass, jlong handle, jbyteArray suffix_bytes,
-        jbyteArray grammar_bytes, jint max_tokens, jobjectArray stop_arrays, jlongArray stats_out) {
+        jbyteArray grammar_bytes, jint max_tokens, jobjectArray stop_arrays, jboolean score,
+        jlongArray stats_out) {
     begin_call();
     GarLlama & g = *from_handle(handle);
     try {
         const int64_t t0 = now_us();
         jlong stats[COMPLETE_STATS] = {};
         stats[COMPLETE_STOP_REASON] = STOP_CANCELLED;
+        stats[COMPLETE_CONFIDENCE_PPM] = -1;
+        stats[COMPLETE_MARGIN_PPM] = -1;
+        double log_confidence = 0.0;
+        float min_margin = 1.0f;
 
         if (!g.has_prefix) {
             fail("no prefix was evaluated");
@@ -678,7 +728,12 @@ Java_cc_aaro_gar_llm_LlamaNative_complete(JNIEnv * env, jclass, jlong handle, jb
                     stats[COMPLETE_STOP_REASON] = STOP_CANCELLED;
                     break;
                 }
-                const llama_token token = sample(g, grammar.get());
+                StepScore step;
+                const llama_token token = sample(g, grammar.get(), score ? &step : nullptr);
+                if (score && token != LLAMA_TOKEN_NULL) {
+                    log_confidence += std::log(std::max(static_cast<double>(step.chosen), 1e-12));
+                    min_margin = std::min(min_margin, step.chosen - step.second);
+                }
                 if (token == LLAMA_TOKEN_NULL) {
                     fail("the grammar allows no token after \"" + text + "\"");
                     return nullptr;
@@ -715,6 +770,10 @@ Java_cc_aaro_gar_llm_LlamaNative_complete(JNIEnv * env, jclass, jlong handle, jb
                 ++pos;
             }
             stats[COMPLETE_GENERATED] = generated;
+            if (score) {
+                stats[COMPLETE_CONFIDENCE_PPM] = static_cast<jlong>(std::lround(std::exp(log_confidence) * 1e6));
+                stats[COMPLETE_MARGIN_PPM] = static_cast<jlong>(std::lround(static_cast<double>(min_margin) * 1e6));
+            }
         }
         stats[COMPLETE_GENERATE_MICROS] = now_us() - t1;
 

@@ -14,6 +14,10 @@ object WorkClockChoice {
         val chosen: Map<Int, PaylocityApi.CostCenter>,
         /** levels where what was said fits several options equally ("dispatcher") */
         val open: List<Int>,
+        /** words said that are in no option's name or code ("trucker"), fillers left out */
+        val unused: Set<String> = emptySet(),
+        /** whether any word said matched an option */
+        val heard: Boolean = false,
     ) {
         val complete get() = open.isEmpty()
         /** The ids to send, in level order. */
@@ -66,8 +70,20 @@ object WorkClockChoice {
                 else -> fallback(opts)?.let { chosen[level] = it }
             }
         }
-        return Pick(chosen, open)
+        val known = options.flatMap { words(it.name) + words(it.code) }.toSet()
+        val unused = said - known - FILLERS
+        return Pick(chosen, open, unused, heard = said.any { it in known })
     }
+
+    /** Words around a role that name nothing ("clock me in as a driver please"). */
+    private val FILLERS = setOf(
+        "a", "an", "the", "as", "in", "me", "my", "for", "at", "and", "with", "on", "please",
+        "today", "work", "clock", "punch", "sign", "check", "role", "code", "flex",
+    ).let { set -> set.map { if (it.length > 3 && it.endsWith("s") && !it.endsWith("ss")) it.dropLast(1) else it }.toSet() }
+
+    /** Every option of the levels that have a choice, for the model to pick from. */
+    fun choiceLabels(options: List<PaylocityApi.CostCenter>): List<String> =
+        levels(options).values.filter { it.size > 1 }.flatten().map(::label).distinct()
 
     fun label(o: PaylocityApi.CostCenter) = o.name.ifBlank { o.code }
 

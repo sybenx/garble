@@ -31,6 +31,15 @@ object VoiceSignals {
     const val ASKED_TO_REPEAT = "asked_to_repeat"
     const val ERROR = "error"
 
+    /** A skill matched but could not use part of what was said ("as drivers" fit no role). */
+    const val SKILL_MISSED = "skill_missed"
+
+    /** The on-device model chose for a skill by a hair (see [UNSURE_MARGIN]). */
+    const val UNSURE_PICK = "unsure_pick"
+
+    /** A pick's margin below this is flagged for review; logged only, it changes nothing. */
+    const val UNSURE_MARGIN = 0.2f
+
     const val OUTCOME_ANSWERED = "answered"
     const val PATH_FOLLOW_UP_ANSWER = "follow_up_answer"
     const val PATH_MODEL = "model"
@@ -40,7 +49,7 @@ object VoiceSignals {
     /** The skills that take a bare "stop" or "cancel" ("Stop: who takes it"). */
     private val STOP_SKILLS = setOf("timer_control", "alarm", "media_controls")
     private val TROUBLED_MODEL_OUTCOMES = setOf("dropped", "no_match", "failed")
-    private val TROUBLED_SUSPECT = setOf(NOT_UNDERSTOOD, ASKED_TO_REPEAT, ERROR)
+    private val TROUBLED_SUSPECT = setOf(NOT_UNDERSTOOD, ASKED_TO_REPEAT, ERROR, SKILL_MISSED)
 
     private val FILLERS = setOf("oh", "uh", "um", "hmm", "ok", "okay", "hey", "please", "sorry")
 

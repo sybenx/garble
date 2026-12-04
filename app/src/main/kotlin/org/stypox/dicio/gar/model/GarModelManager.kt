@@ -391,6 +391,69 @@ class GarModelManager @Inject constructor(
     }
 
     /**
+     * Picks one of [options] for [request] with the on-device model: a forced pick (it must copy
+     * one option, held to that by a grammar), scored. The 0.6B is good at choosing and poor at
+     * saying nothing fits (gar/eval/pick/README.md: offered "none", it said none even to
+     * "drivers"), so the caller judges by [Pick.confidence]: on 2026-12-04 right picks scored
+     * 0.99+, nonsense ("a pilot", "manager") 0.49-0.82. Null for no model, a model that can't do
+     * it, or one that is too slow.
+     */
+    /**
+     * A [pickOne] answer: [label] is the option chosen. [confidence] is its probability among the
+     * options, [margin] its smallest lead over the runner-up at any token (near 0: it nearly
+     * answered something else).
+     */
+    data class Pick(val label: String, val confidence: Float?, val margin: Float?) {
+        /** Whether to act on it: see [SURE_PICK]. */
+        val sure get() = (confidence ?: 0f) >= SURE_PICK
+    }
+
+    suspend fun pickOne(
+        settings: GarSettings, task: String, request: String, options: List<String>,
+    ): Pick? {
+        val items = options.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (items.isEmpty()) return null
+        val selection = selectionFor(settings) ?: return null
+        if (selection.family != ModelFamily.HERMES) return null // the prompt is Qwen's
+        holder.acquire()
+        try {
+            if (holder.state.value != GarEngineHolder.State.Loaded(selection)) {
+                val loading = holder.preload(selection)
+                if (withTimeoutOrNull(LOAD_WAIT_MILLIS) { loading.join() } == null) return null
+            }
+            fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+            val call = cc.aaro.gar.router.engine.CompletionRequest(
+                prefix = "<|im_start|>system\n$task<|im_end|>\n",
+                suffix = "<|im_start|>user\nRequest: $request\n\nOptions:\n" +
+                    items.joinToString("\n") { "- $it" } +
+                    "\n\nAnswer with the best option copied exactly. /no_think<|im_end|>\n" +
+                    "<|im_start|>assistant\n<think>\n\n</think>\n\n",
+                grammar = "root ::= " + items.joinToString(" | ") { quoted(it) },
+                maxTokens = 48,
+                stopStrings = emptyList(),
+                score = true,
+            )
+            val done = withTimeoutOrNull(PICK_TIMEOUT_MILLIS) {
+                holder.use(selection) { it.engine.complete(call) }
+            } ?: run {
+                Log.d(TAG, "pick: timed out")
+                return null
+            }
+            val text = done.text.trim().takeIf { it in items } ?: return null
+            val pick = Pick(text, done.confidence, done.margin)
+            Log.d(TAG, "pick: confidence=${pick.confidence} margin=${pick.margin} sure=${pick.sure}")
+            return pick
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "pick failed", e)
+            return null
+        } finally {
+            holder.release()
+        }
+    }
+
+    /**
      * Loads the selected model again after it failed or stopped the app while loading
      * ([GarLoadGuard]), e.g. when the user taps the error in the settings.
      */
@@ -922,6 +985,16 @@ class GarModelManager @Inject constructor(
          * takes about 1.3 s plus the warm-up; one under memory pressure took 17 s on 2026-11-05.
          */
         const val LOAD_WAIT_MILLIS = 8_000L
+
+        /** A pick is about 1.5 s on the phone (gar/eval/pick); past this the caller goes on without. */
+        const val PICK_TIMEOUT_MILLIS = 6_000L
+
+        /**
+         * A pick this sure is acted on; below it the caller asks. Right picks scored 0.99+ and a
+         * fair guess ("trucker" -> Driver) 0.94 on the Mac, 2026-12-04; raise or lower it from
+         * the voice log's pick_confidence once real picks are in.
+         */
+        const val SURE_PICK = 0.98f
 
         /**
          * The latest [acquireAfterFirstFrame] acquires after the first frame without an idle

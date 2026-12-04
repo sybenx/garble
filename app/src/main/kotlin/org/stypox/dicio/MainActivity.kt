@@ -116,6 +116,22 @@ class MainActivity : BaseActivity() {
         if (isAssistIntent(intent)) {
             onAssistIntentReceived()
         }
+        runCommand(intent)
+    }
+
+    /**
+     * GAR: a launcher shortcut's command ("clock me in"): runs at once, as if typed, without the
+     * mic, so its answer (and the timecard picture) is on screen to check.
+     */
+    private fun runCommand(intent: Intent?) {
+        if (intent?.action != ACTION_RUN_COMMAND) return
+        val command = intent.getStringExtra(EXTRA_COMMAND)?.takeIf { it.isNotBlank() } ?: return
+        // once only: not again when the activity is recreated with the same intent
+        intent.action = null
+        Log.d(TAG, "shortcut command: $command")
+        skillEvaluator.processInputEvent(
+            org.stypox.dicio.io.input.InputEvent.Final(listOf(Pair(command, 1.0f)))
+        )
     }
 
     override fun onStart() {
@@ -148,6 +164,9 @@ class MainActivity : BaseActivity() {
             // load the input device, without starting to listen
             sttInputDevice.tryLoad(null)
         }
+        // GAR: a launcher shortcut's command, once (not again after a rotation)
+        if (savedInstanceState == null) runCommand(intent)
+        org.stypox.dicio.skills.work_clock.WorkClockShortcuts.update(this)
 
         WakeService.start(this)
         wakeServiceJob?.cancel()
@@ -230,6 +249,9 @@ class MainActivity : BaseActivity() {
         private const val FIRST_COMPOSITION_SECTION = "Gar:MainActivity.firstComposition" // GAR
         private val TAG = MainActivity::class.simpleName
         const val ACTION_WAKE_WORD = "org.stypox.dicio.MainActivity.ACTION_WAKE_WORD"
+        // GAR: launcher shortcuts that run a command (WorkClockShortcuts)
+        const val ACTION_RUN_COMMAND = "cc.aaro.gar.RUN_COMMAND"
+        const val EXTRA_COMMAND = "command"
 
         var isInForeground: Int = 0
             private set

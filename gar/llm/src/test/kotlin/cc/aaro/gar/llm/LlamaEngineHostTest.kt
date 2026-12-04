@@ -100,6 +100,39 @@ class LlamaEngineHostTest : FunSpec({
         }
     }
 
+    test("a scored pick reports how sure it was, and an unscored one does not").config(enabled = enabled) {
+        val options = listOf("Flex", "Code 200", "Driver", "Dispatcher Car", "Unallocated")
+        fun pick(said: String, score: Boolean, none: Boolean = true) = CompletionRequest(
+            prefix = "<|im_start|>system\nYou match what someone said to one of their clock-in choices at work. " +
+                "Pick the choice they meant. If none is what they meant, answer none.<|im_end|>\n",
+            suffix = "<|im_start|>user\nRequest: clock me in as $said\n\nOptions:\n" +
+                (if (none) options + "none" else options).joinToString("\n") { "- $it" } +
+                (if (none) "\n\nAnswer with the chosen option copied exactly, or none."
+                else "\n\nAnswer with the best option copied exactly.") + " /no_think<|im_end|>\n" +
+                "<|im_start|>assistant\n<think>\n\n</think>\n\n",
+            grammar = "root ::= " + (if (none) options + "none" else options).joinToString(" | ") { "\"$it\"" },
+            maxTokens = 16,
+            stopStrings = listOf(),
+            score = score,
+        )
+        val plain = engine.complete(pick("drivers", score = false))
+        plain.confidence shouldBe null
+        plain.margin shouldBe null
+        for (said in listOf("drivers", "dispatch car", "the flex one", "a pilot")) {
+            val c = engine.complete(pick(said, score = true))
+            log("pick '$said': ${c.text.quoted()} confidence=${c.confidence} margin=${c.margin} ${c.timings()}")
+            (c.confidence!! > 0f && c.confidence!! <= 1.0001f) shouldBe true
+            (c.margin!! >= -0.0001f && c.margin!! <= 1.0001f) shouldBe true
+        }
+        engine.complete(pick("drivers", score = true)).text shouldBe plain.text
+        // forced pick (no none), logged to compare margins of right and wrong picks
+        for (said in listOf("drivers", "dispatch car", "dispatcher", "the flex one", "unallocated please",
+                "a pilot", "trucker", "manager", "200")) {
+            val c = engine.complete(pick(said, score = true, none = false))
+            log("forced pick '$said': ${c.text.quoted()} confidence=${c.confidence} margin=${c.margin}")
+        }
+    }
+
     test("without a grammar the model still ends its turn").config(enabled = enabled) {
         val withStop = engine.complete(request(utterance, grammar = null))
         log("qwen3 no grammar, stop string: ${withStop.timings()} ${withStop.text.quoted()}")

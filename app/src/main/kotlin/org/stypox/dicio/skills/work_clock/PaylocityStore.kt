@@ -38,6 +38,11 @@ class PaylocityStore(context: Context) {
         get() = costCentersJson?.let { runCatching { PaylocityApi.parseCostCenters(it) }.getOrNull() }
             ?.takeIf { it.isNotEmpty() }
 
+    /** Whether the last punch Garble saw put Aaron on the clock (for the launcher shortcut). */
+    var onClock: Boolean
+        get() = prefs.getBoolean("on_clock", false)
+        set(value) { prefs.edit().putBoolean("on_clock", value).apply() }
+
     /** When Garble last asked what to clock in as; an answer soon after clocks in with it. */
     var askedChoiceAt: Long
         get() = prefs.getLong("asked_choice_at", 0)

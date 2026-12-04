@@ -94,6 +94,25 @@ class VoiceRecord(
     val suspect = LinkedHashSet<String>()
     var suspectBy: String? = null
 
+    /**
+     * A choice the on-device model made for a skill (GarModelManager.pickOne): what it was for,
+     * whether it was sure enough to be used, and how sure it was.
+     */
+    var pickFor: String? = null
+    var picked: Boolean? = null
+    var pickConfidence: Float? = null
+    var pickMargin: Float? = null
+
+    /** What a skill could not use ([VoiceSignals.SKILL_MISSED]), e.g. "work_clock: role". */
+    var skillMissed: String? = null
+
+    /**
+     * The snag this suspect turn belongs to ([VoiceSnags]): the id of its first turn, and this
+     * turn's place in it (1 for the first). Several in a row are one problem to review.
+     */
+    var snag: String? = null
+    var snagTurn: Int = 0
+
     /** When the reply was given (or the turn ended without one), monotonic. */
     var endMono: Long? = null
 
@@ -344,6 +363,17 @@ class VoiceRecord(
         if (suspect.isNotEmpty()) {
             putJsonArray("suspect") { suspect.forEach { add(JsonPrimitive(it)) } }
             suspectBy?.let { put("suspect_by", it) }
+        }
+        skillMissed?.let { put("skill_missed", it) }
+        pickFor?.let {
+            put("pick_for", it)
+            picked?.let { p -> put("picked", p) }
+            pickConfidence?.let { c -> put("pick_confidence", c) }
+            pickMargin?.let { m -> put("pick_margin", m) }
+        }
+        snag?.let {
+            put("snag", it)
+            put("snag_turn", snagTurn)
         }
     }
 

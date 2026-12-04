@@ -104,6 +104,7 @@ class LlamaEngine private constructor(
             request.grammar?.toByteArray(),
             request.maxTokens,
             request.stopStrings.map { it.toByteArray() }.toTypedArray(),
+            request.score,
             stats,
         )
         if (text == null) {
@@ -124,6 +125,8 @@ class LlamaEngine private constructor(
                 LlamaNative.STOP_MAX_TOKENS -> StopReason.MAX_TOKENS
                 else -> StopReason.CANCELLED
             },
+            confidence = stats[LlamaNative.COMPLETE_CONFIDENCE_PPM].takeIf { it >= 0 }?.let { it / 1e6f },
+            margin = stats[LlamaNative.COMPLETE_MARGIN_PPM].takeIf { it >= 0 }?.let { it / 1e6f },
         )
     }
 

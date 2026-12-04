@@ -288,6 +288,21 @@ object GarVoiceLog {
         turns?.windowSilent(hallucination)
     }
 
+    /** The on-device model chose for a skill in the evaluator's turn, with how sure it was. */
+    suspend fun modelPicked(what: String, picked: Boolean, confidence: Float?, margin: Float?) {
+        val turn = turn() ?: return
+        turns?.modelPicked(turn, what, picked, confidence, margin)
+    }
+
+    /**
+     * A skill matched the evaluator's turn but could not use part of it ([what], e.g.
+     * "work_clock: role"): marks the turn suspect, so it and the retries after it are reviewed.
+     */
+    suspend fun skillMissed(what: String) {
+        val turn = turn() ?: return
+        turns?.skillMissed(turn, what)
+    }
+
     /** Matching or the skill threw [throwable] for the evaluator's turn. */
     suspend fun failed(throwable: Throwable) {
         val turn = turn() ?: return

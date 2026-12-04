@@ -49,6 +49,19 @@ class WorkClockChoiceTest : StringSpec({
         WorkClockChoice.describe(p, onlyChoices = options) shouldBe "Flex, Driver"
     }
 
+    "words that fit no option are left over, fillers are not" {
+        val p = WorkClockChoice.pick(options, "a trucker please")
+        p.unused shouldBe setOf("trucker")
+        p.heard shouldBe false
+        WorkClockChoice.pick(options, "the drivers please").unused shouldBe emptySet()
+        WorkClockChoice.pick(options, "the drivers please").heard shouldBe true
+    }
+
+    "the model picks from the levels with a choice" {
+        WorkClockChoice.choiceLabels(options) shouldBe
+            listOf("Code 200", "Code 600", "Flex", "Driver", "Dispatcher Fixed", "Dispatcher Car", "Unallocated")
+    }
+
     "cost centers parse from a list or Items" {
         val item = """{"id":"a","name":"Driver","code":"D","level":3,"isDefault":true}"""
         PaylocityApi.parseCostCenters("[$item]")[0] shouldBe PaylocityApi.CostCenter("a", "Driver", "D", 3, true)
