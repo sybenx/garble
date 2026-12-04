@@ -70,6 +70,10 @@ class SkillHandler @Inject constructor(
         // gar:sms
         org.stypox.dicio.skills.sms.SmsInfo,
 
+        // gar:work_clock (Paylocity, through a web step)
+        org.stypox.dicio.skills.work_clock.WorkClockInfo,
+        org.stypox.dicio.gar.web.WebRoutinesInfo,
+
         // gar:device (qualified names, so the imports above stay as they are)
         org.stypox.dicio.skills.volume.VolumeInfo,
         org.stypox.dicio.skills.do_not_disturb.DoNotDisturbInfo,

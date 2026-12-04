@@ -226,6 +226,7 @@ class GarCatalogTest : StringSpec({
             org.stypox.dicio.skills.alarm.AlarmInfo, // gar:alarm
             org.stypox.dicio.skills.calendar.CalendarInfo, // gar:calendar
             org.stypox.dicio.skills.sms.SmsInfo, // gar:sms
+            org.stypox.dicio.skills.work_clock.WorkClockInfo,
             // gar:device
             org.stypox.dicio.skills.volume.VolumeInfo,
             org.stypox.dicio.skills.do_not_disturb.DoNotDisturbInfo,
@@ -248,6 +249,7 @@ class GarCatalogTest : StringSpec({
                 listOf("timer_query", "call_contact", "current_time", "calculate") +
                 listOf("alarm_list") + // gar:alarm
                 listOf("calendar_query") + // gar:calendar, only reads
+                listOf("work_clock") + // the skill asks before any punch
                 listOf("sms_send") + // gar:sms: the sms skill reads the text back and asks first
                 // gar:device: they say what changed, or only open the system's controls
                 listOf("volume", "volume_set", "do_not_disturb") +

@@ -1,0 +1,8 @@
+{
+  "phrase": "am i clocked in",
+  "show": "clock",
+  "steps": [
+    {"do": "open", "url": "https://go.paylocity.com/"},
+    {"do": "native", "name": "paylocity.status"}
+  ]
+}

@@ -1,0 +1,202 @@
+package org.stypox.dicio.gar.web
+
+import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import org.stypox.dicio.R
+
+/**
+ * Plays a [Routine] in the hidden browser. When a step can't be found, a sign-in shows up, or a
+ * native step does not get what it needs, the page is shown: the user signs in (Garble carries on
+ * as soon as it can, and keeps the sign-in as optional steps), or shows how to do the step, which
+ * replaces it ("show me" repair). Changes are saved.
+ */
+class RoutineRunner(private val context: Context) {
+
+    sealed interface Result {
+        /** What to say: the native step's answer, the last read step, or "Done". */
+        data class Done(val speech: String, val page: android.graphics.Bitmap? = null) : Result
+        data object Stopped : Result
+        data class Failed(val error: Throwable?) : Result
+    }
+
+    suspend fun run(id: String, routine: Routine): Result {
+        val session = WebSession.get(context)
+        val secrets = WebSecrets(context)
+        val since = session.requestCount()
+        val steps = routine.steps.toMutableList()
+        var changed = false
+        var speech: String? = null
+        var i = 0
+        try {
+            while (i < steps.size) {
+                val step = steps[i]
+                Log.d(TAG, "step $i ${step.action} ${step.target?.describe() ?: step.url ?: step.name}")
+                when (step.action) {
+                    "open" -> {
+                        session.load(step.url ?: error("open without url"))
+                        session.settle()
+                        i++
+                    }
+
+                    "native" -> {
+                        val native = NativeStep.ALL[step.name] ?: error("unknown step ${step.name}")
+                        // the site often gets its pass by itself in a while: only then ask the user
+                        if (!waitFor(40_000) { native.ready(context, session, since) }) {
+                            val learned = help(session, R.string.web_sign_in_message, null, secrets) {
+                                native.ready(context, session, since)
+                            } ?: return Result.Stopped
+                            steps.addAll(i, learned); i += learned.size; changed = changed || learned.isNotEmpty()
+                        }
+                        speech = native.run(context, session, since, step.args) ?: speech
+                        // reload, so the picture shows what the step changed
+                        session.currentUrl?.let { session.load(it) }
+                        session.settle(quietMs = 2000, maxMs = 15_000)
+                        i++
+                    }
+
+                    else -> {
+                        if (step.optional) {
+                            if (onPage(session, step)) perform(session, step, secrets, 4_000)
+                            i++
+                            continue
+                        }
+                        val done = perform(session, step, secrets, 15_000)
+                        if (done != null) {
+                            if (done.startsWith("text:")) speech = done.removePrefix("text:")
+                            i++
+                            continue
+                        }
+                        if (session.page().signIn) {
+                            // a sign-in in the way: once the user is through, retry the same step
+                            val learned = help(session, R.string.web_sign_in_message, null, secrets) {
+                                find(session, step)
+                            } ?: return Result.Stopped
+                            steps.addAll(i, learned); i += learned.size; changed = changed || learned.isNotEmpty()
+                        } else {
+                            val shown = help(session, R.string.web_show_me_message, step.target?.describe(), secrets, null)
+                                ?: return Result.Stopped
+                            steps.removeAt(i)
+                            steps.addAll(i, shown.map { it.copy(optional = false) })
+                            i += shown.size
+                            changed = true
+                        }
+                    }
+                }
+            }
+            session.settle(quietMs = 800, maxMs = 5_000)
+            var top = 0
+            routine.show?.let { text ->
+                session.setHeight(PICTURE_LAYOUT_HEIGHT)
+                delay(1500)
+                var found: String? = null
+                waitFor(6_000) {
+                    found = session.js("window.__gar.show(${kotlinx.serialization.json.JsonPrimitive(text)})")
+                    found?.startsWith("ok") == true
+                }
+                Log.d(TAG, "show '$text': $found")
+                top = (found?.split(':')?.getOrNull(1)?.toIntOrNull() ?: 0)
+                    .coerceAtMost(PICTURE_LAYOUT_HEIGHT - 2000)
+            }
+            val picture = session.snapshot(top)
+            session.setHeight(2200)
+            return Result.Done(speech ?: context.getString(R.string.web_done_speech), picture)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "routine $id failed", e)
+            return Result.Failed(e)
+        } finally {
+            if (changed) RoutineStore(context).save(id, routine.copy(steps = steps))
+        }
+    }
+
+    private fun onPage(session: WebSession, step: Step): Boolean {
+        val url = session.currentUrl ?: return false
+        val here = android.net.Uri.parse(url).let { "${it.host}${it.path}" }
+        return step.page == null || here.trimEnd('/') == step.page.trimEnd('/')
+    }
+
+    private suspend fun find(session: WebSession, step: Step): Boolean =
+        session.js("window.__gar.find(${WebSession.JSON.encodeToString(Target.serializer(), step.target ?: Target())})?'1':''") == "1"
+
+    /** Runs a page step, waiting up to [waitMs] for its element; null if it never showed up. */
+    private suspend fun perform(session: WebSession, step: Step, secrets: WebSecrets, waitMs: Long): String? {
+        val value = step.secret?.let { secrets[it] } ?: step.value
+        val json = WebSession.JSON.encodeToString(Step.serializer(), step.copy(value = value, secret = null))
+        var result: String? = null
+        waitFor(waitMs) {
+            result = session.js("window.__gar.run($json)")
+            result != null && result != "missing"
+        }
+        if (result == null || result == "missing") return null
+        if (step.action == "click" || step.action == "submit") {
+            delay(600)
+            session.settle(quietMs = 1200, maxMs = 15_000)
+        }
+        return result
+    }
+
+    /**
+     * Shows the page with [message]; records what the user does. Ends when [until] holds (it
+     * then hides the page) or the user taps Done. Null if the user backed out.
+     */
+    private suspend fun help(
+        session: WebSession,
+        message: Int,
+        arg: String?,
+        secrets: WebSecrets,
+        until: (suspend () -> Boolean)?,
+    ): List<Step>? {
+        val recorded = mutableListOf<Step>()
+        session.recorder = { recorded.addRecorded(it, secrets) }
+        val text = if (arg == null) context.getString(message) else context.getString(message, arg)
+        val req = WebHostActivity.show(context, WebHostActivity.Mode.Help, text)
+        try {
+            while (true) {
+                if (req.answer.isCompleted) {
+                    return if (req.answer.await() == WebHostActivity.Answer.Done) recorded.toList() else null
+                }
+                if (until != null && until()) {
+                    req.close?.invoke()
+                    return recorded.toList()
+                }
+                delay(500)
+            }
+        } finally {
+            session.recorder = null
+            req.close?.invoke()
+        }
+    }
+
+    companion object {
+        private const val TAG = "RoutineRunner"
+
+        /** How tall the hidden page is laid out for the picture, so the part it shows is drawn. */
+        private const val PICTURE_LAYOUT_HEIGHT = 12_000
+
+        suspend fun waitFor(ms: Long, check: suspend () -> Boolean): Boolean =
+            withTimeoutOrNull(ms) {
+                while (!check()) delay(300)
+                true
+            } ?: false
+
+        /**
+         * Adds a recorded step: a fill replaces the fill of the same field just before it, and
+         * a password goes to [WebSecrets] (the step keeps only its key).
+         */
+        fun MutableList<Step>.addRecorded(step: Step, secrets: WebSecrets?) {
+            var s = step
+            if (s.action == "fill" && s.secret != null) {
+                val key = "${s.page.orEmpty()}#${s.target?.name?.ifBlank { null } ?: s.target?.id ?: "password"}"
+                secrets?.set(key, s.value.orEmpty())
+                s = s.copy(secret = key, value = null)
+            }
+            val last = lastOrNull()
+            if (s.action == "fill" && last?.action == "fill" && last.target == s.target) removeAt(size - 1)
+            add(s)
+        }
+    }
+}

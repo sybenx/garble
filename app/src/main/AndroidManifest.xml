@@ -107,6 +107,13 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- GAR: shows Garble's browser for learning or helping a website routine (gar/web) -->
+        <activity
+            android:name=".gar.web.WebHostActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".error.ErrorActivity"
             android:exported="false" />
