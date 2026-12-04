@@ -1,10 +1,11 @@
 package org.stypox.dicio.skills.work_clock
 
 /**
- * Which cost centers a clock-in goes to. Aaron's rule: "clock in" alone is Unallocated and
- * nothing else. Only what he says on top ("as driver, 600") is added. No asking, no remembering
- * past clock-ins. A level with one option is always sent; a level nothing was said for and with no
- * Unallocated option is left out.
+ * Which cost centers a clock-in goes to. Aaron's rule: "clock in" alone is Unallocated for the
+ * role and Flex for the code, and nothing else; he does not know the codes, so he is never asked
+ * for one. Only what he says on top ("as driver") replaces those. No remembering past clock-ins.
+ * A level with one option is always sent; a level with neither Unallocated nor Flex, and nothing
+ * said for it, is left out.
  */
 object WorkClockChoice {
 
@@ -28,8 +29,19 @@ object WorkClockChoice {
     fun levels(options: List<PaylocityApi.CostCenter>) =
         options.groupBy { it.level }.toSortedMap()
 
-    fun isUnallocated(o: PaylocityApi.CostCenter) =
-        "unallocated" in o.name.lowercase() || "unallocated" in o.code.lowercase()
+    private fun has(o: PaylocityApi.CostCenter, word: String) =
+        word in o.name.lowercase() || word in o.code.lowercase()
+
+    /** What a level gets when nothing was said for it: Unallocated, else Flex, else nothing. */
+    fun fallback(opts: List<PaylocityApi.CostCenter>): PaylocityApi.CostCenter? {
+        for (word in listOf("unallocated", "flex")) {
+            val hits = opts.filter { has(it, word) }
+            if (hits.isEmpty()) continue
+            return hits.firstOrNull { words(it.name) == setOf(word) || words(it.code) == setOf(word) }
+                ?: hits.firstOrNull { it.isDefault } ?: hits.first()
+        }
+        return null
+    }
 
     /** [spoken] is what came after "clock me in as" (null when nothing was said). */
     fun pick(options: List<PaylocityApi.CostCenter>, spoken: String?): Pick {
@@ -51,7 +63,7 @@ object WorkClockChoice {
             when {
                 top.size == 1 -> chosen[level] = top[0]
                 top.size > 1 -> open += level // "dispatcher" said, but which one
-                else -> opts.firstOrNull(::isUnallocated)?.let { chosen[level] = it }
+                else -> fallback(opts)?.let { chosen[level] = it }
             }
         }
         return Pick(chosen, open)

@@ -182,7 +182,7 @@ object PaylocitySteps {
             val wanted = if (clockIn) PaylocityApi.CLOCK_IN else listOf("clockOut")
             val action = wanted.firstNotNullOfOrNull { t -> actions.firstOrNull { it.type == t && !it.blocked } }
                 ?: return Outcome.NotOffered(clockIn)
-            // clock-in: Unallocated plus only what was said (WorkClockChoice)
+            // clock-in: Unallocated and Flex, plus only what was said (WorkClockChoice)
             var described: String? = null
             val costCenters = if (!clockIn) action.costCenters else {
                 val choices = refreshChoices(api, store) ?: return Outcome.Failed(null)

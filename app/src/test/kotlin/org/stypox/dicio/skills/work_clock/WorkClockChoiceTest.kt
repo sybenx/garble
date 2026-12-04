@@ -8,29 +8,33 @@ private fun cc(id: String, name: String, code: String, level: Int) =
 
 // made-up names in the shape Aaron describes: a flex code, a fixed one, a role
 private val options = listOf(
-    cc("f200", "Flex 200", "200", 1), cc("f600", "Flex 600", "600", 1),
+    cc("c200", "Code 200", "200", 1), cc("c600", "Code 600", "600", 1), cc("flx", "Flex", "FLX", 1),
     cc("un", "Unit", "UN", 2),
     cc("drv", "Driver", "D", 3), cc("dfx", "Dispatcher Fixed", "DF", 3),
     cc("dcar", "Dispatcher Car", "DC", 3), cc("una", "Unallocated", "U", 3),
 )
 
 class WorkClockChoiceTest : StringSpec({
-    "clock in alone is Unallocated and nothing else" {
+    "clock in alone is Flex and Unallocated" {
         val p = WorkClockChoice.pick(options, null)
         p.complete shouldBe true
-        p.ids shouldBe listOf("un", "una")
+        p.ids shouldBe listOf("flx", "un", "una")
+    }
+
+    "a level without Unallocated or Flex is left out" {
+        WorkClockChoice.pick(options.filter { it.id != "flx" }, null).ids shouldBe listOf("un", "una")
     }
 
     "everything said" {
-        WorkClockChoice.pick(options, "driver 600").ids shouldBe listOf("f600", "un", "drv")
+        WorkClockChoice.pick(options, "driver 600").ids shouldBe listOf("c600", "un", "drv")
     }
 
-    "only a flex code said keeps Unallocated" {
-        WorkClockChoice.pick(options, "200").ids shouldBe listOf("f200", "un", "una")
+    "only a code said keeps Unallocated" {
+        WorkClockChoice.pick(options, "200").ids shouldBe listOf("c200", "un", "una")
     }
 
     "a plural says the name" {
-        WorkClockChoice.pick(options, "drivers").ids shouldBe listOf("un", "drv")
+        WorkClockChoice.pick(options, "drivers").ids shouldBe listOf("flx", "un", "drv")
     }
 
     "half a name is unclear" {
@@ -41,8 +45,8 @@ class WorkClockChoiceTest : StringSpec({
     }
 
     "describe leaves out fixed levels" {
-        val p = WorkClockChoice.pick(options, "driver 200")
-        WorkClockChoice.describe(p, onlyChoices = options) shouldBe "Flex 200, Driver"
+        val p = WorkClockChoice.pick(options, "driver")
+        WorkClockChoice.describe(p, onlyChoices = options) shouldBe "Flex, Driver"
     }
 
     "cost centers parse from a list or Items" {

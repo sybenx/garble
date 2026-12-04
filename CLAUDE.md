@@ -4,10 +4,11 @@ Read this before changing any skill. These are settled; do not reopen them.
 
 ## Clocking in (work_clock skill)
 
-- "Clock in" alone clocks in as **Unallocated**, right away. No question first, no "are you sure",
-  no list of choices.
-- Only add what Aaron says on top: "clock me in as driver, 600" sends Driver and 600. If he
-  says nothing more, send nothing more.
+- "Clock in" alone clocks in as **Unallocated** (role) and **Flex** (code), right away. No
+  question first, no "are you sure", no list of choices.
+- Aaron does not know the codes by heart: never ask him for one. Flex is always the code
+  unless he names another.
+- Only what he says on top replaces those: "clock me in as driver" sends Driver (with Flex).
 - Do not remember past clock-ins and reuse them, and do not use Paylocity's own defaults.
 - Clocking out also just happens, with no question.
 - The one time Garble may ask: what he said fits several options equally ("dispatcher" when
