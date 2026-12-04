@@ -1,16 +1,17 @@
 package org.stypox.dicio.skills.work_clock
 
 /**
- * Which cost centers a clock-in goes to. Paylocity's clock-in form has one pick per cost center
- * level (e.g. a flex code and a role); this picks them from what the user said, falling back to
- * their last clock-in for a level they did not mention. A level with one option needs no pick.
+ * Which cost centers a clock-in goes to. Aaron's rule: "clock in" alone is Unallocated and
+ * nothing else. Only what he says on top ("as driver, 600") is added. No asking, no remembering
+ * past clock-ins. A level with one option is always sent; a level nothing was said for and with no
+ * Unallocated option is left out.
  */
 object WorkClockChoice {
 
     data class Pick(
-        /** level to the chosen option, for every level that could be decided */
+        /** level to the chosen option, for every level that gets sent */
         val chosen: Map<Int, PaylocityApi.CostCenter>,
-        /** levels with several options where nothing was said or remembered, or it was unclear */
+        /** levels where what was said fits several options equally ("dispatcher") */
         val open: List<Int>,
     ) {
         val complete get() = open.isEmpty()
@@ -18,17 +19,20 @@ object WorkClockChoice {
         val ids get() = chosen.toSortedMap().values.map { it.id }
     }
 
+    /** Lowercase words, with a plural "s" dropped so "drivers" says "Driver". */
     private fun words(s: String) =
-        s.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.toSet()
+        s.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+            .map { if (it.length > 3 && it.endsWith("s") && !it.endsWith("ss")) it.dropLast(1) else it }
+            .toSet()
 
     fun levels(options: List<PaylocityApi.CostCenter>) =
         options.groupBy { it.level }.toSortedMap()
 
-    /**
-     * [spoken] is what came after "clock me in as" (null when nothing was said); [last] are the
-     * ids of the last clock-in.
-     */
-    fun pick(options: List<PaylocityApi.CostCenter>, spoken: String?, last: List<String>): Pick {
+    fun isUnallocated(o: PaylocityApi.CostCenter) =
+        "unallocated" in o.name.lowercase() || "unallocated" in o.code.lowercase()
+
+    /** [spoken] is what came after "clock me in as" (null when nothing was said). */
+    fun pick(options: List<PaylocityApi.CostCenter>, spoken: String?): Pick {
         val said = spoken?.let(::words).orEmpty()
         val chosen = mutableMapOf<Int, PaylocityApi.CostCenter>()
         val open = mutableListOf<Int>()
@@ -47,7 +51,7 @@ object WorkClockChoice {
             when {
                 top.size == 1 -> chosen[level] = top[0]
                 top.size > 1 -> open += level // "dispatcher" said, but which one
-                else -> opts.firstOrNull { it.id in last }?.let { chosen[level] = it } ?: run { open += level }
+                else -> opts.firstOrNull(::isUnallocated)?.let { chosen[level] = it }
             }
         }
         return Pick(chosen, open)
@@ -55,9 +59,12 @@ object WorkClockChoice {
 
     fun label(o: PaylocityApi.CostCenter) = o.name.ifBlank { o.code }
 
-    /** "Driver, 200" */
-    fun describe(pick: Pick) =
-        pick.chosen.toSortedMap().values.joinToString(", ") { label(it) }
+    /** "Driver, 200"; with [onlyChoices], leaves out levels that have a single option. */
+    fun describe(pick: Pick, onlyChoices: List<PaylocityApi.CostCenter>? = null): String {
+        val levels = onlyChoices?.let(::levels)
+        return pick.chosen.toSortedMap().filterKeys { levels == null || (levels[it]?.size ?: 0) > 1 }
+            .values.joinToString(", ") { label(it) }
+    }
 
     /** The choices of the given levels (all levels with a choice by default), as spoken text. */
     fun listOptions(options: List<PaylocityApi.CostCenter>, only: List<Int>? = null): String =

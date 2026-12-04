@@ -15,34 +15,34 @@ private val options = listOf(
 )
 
 class WorkClockChoiceTest : StringSpec({
-    "everything said" {
-        val p = WorkClockChoice.pick(options, "driver 600", emptyList())
+    "clock in alone is Unallocated and nothing else" {
+        val p = WorkClockChoice.pick(options, null)
         p.complete shouldBe true
-        p.ids shouldBe listOf("f600", "un", "drv")
+        p.ids shouldBe listOf("un", "una")
     }
 
-    "a level not said comes from last time" {
-        WorkClockChoice.pick(options, "dispatcher car", listOf("f200", "un", "drv")).ids shouldBe
-            listOf("f200", "un", "dcar")
+    "everything said" {
+        WorkClockChoice.pick(options, "driver 600").ids shouldBe listOf("f600", "un", "drv")
     }
 
-    "nothing said uses last time" {
-        val p = WorkClockChoice.pick(options, null, listOf("f600", "un", "dfx"))
-        p.ids shouldBe listOf("f600", "un", "dfx")
-        WorkClockChoice.describe(p) shouldBe "Flex 600, Unit, Dispatcher Fixed"
+    "only a flex code said keeps Unallocated" {
+        WorkClockChoice.pick(options, "200").ids shouldBe listOf("f200", "un", "una")
     }
 
-    "nothing said or remembered leaves levels open" {
-        val p = WorkClockChoice.pick(options, null, emptyList())
-        p.complete shouldBe false
-        p.open shouldBe listOf(1, 3)
+    "a plural says the name" {
+        WorkClockChoice.pick(options, "drivers").ids shouldBe listOf("un", "drv")
     }
 
-    "half a name is unclear, even with a last time" {
-        val p = WorkClockChoice.pick(options, "dispatcher", listOf("f200", "un", "drv"))
+    "half a name is unclear" {
+        val p = WorkClockChoice.pick(options, "dispatcher")
         p.open shouldBe listOf(3)
         WorkClockChoice.listOptions(options, p.open) shouldBe
             "Driver, Dispatcher Fixed, Dispatcher Car or Unallocated"
+    }
+
+    "describe leaves out fixed levels" {
+        val p = WorkClockChoice.pick(options, "driver 200")
+        WorkClockChoice.describe(p, onlyChoices = options) shouldBe "Flex 200, Driver"
     }
 
     "cost centers parse from a list or Items" {

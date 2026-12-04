@@ -19,7 +19,7 @@ object WorkClockOutput {
         is PaylocitySteps.Outcome.Punched -> when {
             outcome.time == null -> str(if (outcome.clockIn) R.string.work_clock_in else R.string.work_clock_out, null)
             else -> str(if (outcome.clockIn) R.string.work_clock_in_at else R.string.work_clock_out_at, time(outcome.time))
-        }
+        } + (outcome.described?.takeIf { outcome.clockIn && it.isNotBlank() }?.let { ", as $it" } ?: "")
         is PaylocitySteps.Outcome.Already ->
             if (outcome.clockIn) str(R.string.work_clock_already_in, outcome.since?.let(::time) ?: "earlier")
             else str(R.string.work_clock_already_out, null)

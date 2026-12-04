@@ -1,6 +1,5 @@
 {
   "phrase": "clock me in",
-  "confirm": "Clock in now?",
   "show": "clock",
   "steps": [
     {"do": "open", "url": "https://go.paylocity.com/"},

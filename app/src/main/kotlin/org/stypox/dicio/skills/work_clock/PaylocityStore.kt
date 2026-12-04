@@ -38,10 +38,10 @@ class PaylocityStore(context: Context) {
         get() = costCentersJson?.let { runCatching { PaylocityApi.parseCostCenters(it) }.getOrNull() }
             ?.takeIf { it.isNotEmpty() }
 
-    /** The cost center ids of the last clock-in Garble sent. */
-    var lastClockIn: List<String>
-        get() = prefs.getString("last_clock_in", null)?.split(',')?.filter { it.isNotBlank() }.orEmpty()
-        set(value) { prefs.edit().putString("last_clock_in", value.joinToString(",")).apply() }
+    /** When Garble last asked what to clock in as; an answer soon after clocks in with it. */
+    var askedChoiceAt: Long
+        get() = prefs.getLong("asked_choice_at", 0)
+        set(value) { prefs.edit().putLong("asked_choice_at", value).apply() }
 
     /** The bearer token the site's own page used, while it is still good. */
     var token: String?

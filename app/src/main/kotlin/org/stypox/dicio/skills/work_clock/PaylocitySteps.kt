@@ -26,7 +26,8 @@ object PaylocitySteps {
 
     sealed interface Outcome {
         data class Status(val last: PaylocityApi.Punch?) : Outcome
-        data class Punched(val clockIn: Boolean, val time: ZonedDateTime?) : Outcome
+        /** [described] is what it clocked in as, e.g. "Driver, Flex 200". */
+        data class Punched(val clockIn: Boolean, val time: ZonedDateTime?, val described: String? = null) : Outcome
         data class Already(val clockIn: Boolean, val since: ZonedDateTime?) : Outcome
         data class NotOffered(val clockIn: Boolean) : Outcome
         data object NotShowing : Outcome
@@ -181,16 +182,17 @@ object PaylocitySteps {
             val wanted = if (clockIn) PaylocityApi.CLOCK_IN else listOf("clockOut")
             val action = wanted.firstNotNullOfOrNull { t -> actions.firstOrNull { it.type == t && !it.blocked } }
                 ?: return Outcome.NotOffered(clockIn)
-            // clock-in: exactly the cost centers the user confirmed, checked against the form's
-            // current choices (one per level); never Paylocity's defaults
+            // clock-in: Unallocated plus only what was said (WorkClockChoice)
+            var described: String? = null
             val costCenters = if (!clockIn) action.costCenters else {
-                val ids = args["cost_centers"]?.split(',')?.filter { it.isNotBlank() }.orEmpty()
                 val choices = refreshChoices(api, store) ?: return Outcome.Failed(null)
-                val pick = WorkClockChoice.pick(choices, null, ids)
-                if (!pick.complete || pick.ids.toSet() != ids.toSet()) {
-                    Log.w(TAG, "clock-in choice $ids does not fit the form's choices; not sent")
-                    return Outcome.NoChoice(WorkClockChoice.listOptions(choices))
+                val pick = WorkClockChoice.pick(choices, args["role"]?.takeIf { it.isNotBlank() })
+                Log.d(TAG, "clock-in pick ${pick.ids} open ${pick.open} (said '${args["role"]}')")
+                if (!pick.complete) {
+                    store.askedChoiceAt = System.currentTimeMillis()
+                    return Outcome.NoChoice(WorkClockChoice.listOptions(choices, pick.open))
                 }
+                described = WorkClockChoice.describe(pick, onlyChoices = choices)
                 JsonArray(pick.ids.map(::JsonPrimitive))
             }
             if (args["dry_run"] == "true") {
@@ -199,12 +201,11 @@ object PaylocitySteps {
             }
             // sent once, never resent
             api.punch(action.type, costCenters)
-            if (clockIn) store.lastClockIn = costCenters.map { (it as JsonPrimitive).content }
             repeat(6) {
                 delay(1000)
                 val after = api.lastPunch()
                 if (after != null && after.id != before?.id && after.type == action.type)
-                    return Outcome.Punched(clockIn, after.time)
+                    return Outcome.Punched(clockIn, after.time, described)
             }
             return Outcome.NotShowing
         }
