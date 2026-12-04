@@ -12,7 +12,6 @@ import org.dicio.skill.skill.Specificity
 import org.dicio.skill.standard.StandardRecognizerData
 import org.dicio.skill.standard.StandardRecognizerSkill
 import org.stypox.dicio.R
-import org.stypox.dicio.gar.web.Routine
 import org.stypox.dicio.gar.web.RoutineOutput
 import org.stypox.dicio.gar.web.RoutineStore
 import org.stypox.dicio.sentences.Sentences.UtilYesNo
@@ -38,21 +37,21 @@ class WorkClockSkill(
             WorkClock.Status -> "clock_status"
             WorkClock.Options -> "clock_options"
         }
-        return start(ctx, correspondingSkillInfo, yesNoData, id) { it }
+        return start(ctx, id)
     }
 
     companion object {
+        /** Runs the routine at once; [extra] is for this run only (never saved with it). */
         private suspend fun start(
-            ctx: SkillContext, info: SkillInfo, yesNo: StandardRecognizerData<UtilYesNo>,
-            id: String, change: (Routine) -> Routine,
+            ctx: SkillContext, id: String, extra: Map<String, String> = emptyMap(),
         ): SkillOutput {
             val routine = RoutineStore(ctx.android)[id]
                 ?: return RoutineOutput.Said(ctx.getString(R.string.web_failed))
-            return RoutineOutput.start(ctx, info, yesNo, id, change(routine).copy(confirm = null))
+            return RoutineOutput.run(ctx, id, routine.copy(confirm = null), extra)
         }
 
         /**
-         * "Clock in" alone is Unallocated; "as driver, 600" adds those (WorkClockChoice). Garble
+         * "Clock in" alone is Flex and Unallocated; "as driver" replaces the role (WorkClockChoice). Garble
          * asks only when what was said fits several options ("dispatcher"), and then the bare
          * answer clocks in.
          */
@@ -61,12 +60,7 @@ class WorkClockSkill(
         ): SkillOutput {
             val store = PaylocityStore(ctx.android)
             val asked = System.currentTimeMillis()
-            val out = start(ctx, info, yesNo, "clock_in") { r ->
-                r.copy(steps = r.steps.map { st ->
-                    if (st.action == "native" && role != null) st.copy(args = st.args + ("role" to role))
-                    else st
-                })
-            }
+            val out = start(ctx, "clock_in", role?.let { mapOf("role" to it) }.orEmpty())
             // the punch step asked what to clock in as: take the next thing said as the answer
             return if (store.askedChoiceAt >= asked && out is RoutineOutput.Said) {
                 AskedChoice(out, ChoiceAnswer(info, yesNo))

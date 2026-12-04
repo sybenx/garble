@@ -22,7 +22,8 @@ class RoutineRunner(private val context: Context) {
         data class Failed(val error: Throwable?) : Result
     }
 
-    suspend fun run(id: String, routine: Routine): Result {
+    /** [extra] goes to the native steps for this run only and is never saved with the routine. */
+    suspend fun run(id: String, routine: Routine, extra: Map<String, String> = emptyMap()): Result {
         val session = WebSession.get(context)
         val secrets = WebSecrets(context)
         val since = session.requestCount()
@@ -50,7 +51,7 @@ class RoutineRunner(private val context: Context) {
                             } ?: return Result.Stopped
                             steps.addAll(i, learned); i += learned.size; changed = changed || learned.isNotEmpty()
                         }
-                        speech = native.run(context, session, since, step.args) ?: speech
+                        speech = native.run(context, session, since, step.args + extra) ?: speech
                         // reload, so the picture shows what the step changed
                         session.currentUrl?.let { session.load(it) }
                         session.settle(quietMs = 2000, maxMs = 15_000)

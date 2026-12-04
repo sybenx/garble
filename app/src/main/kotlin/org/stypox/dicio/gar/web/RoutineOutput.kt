@@ -52,8 +52,10 @@ object RoutineOutput {
         return Ask(question, Confirm(info, yesNo, id, routine))
     }
 
-    suspend fun run(ctx: SkillContext, id: String, routine: Routine): SkillOutput =
-        when (val r = RoutineRunner(ctx.android).run(id, routine)) {
+    suspend fun run(
+        ctx: SkillContext, id: String, routine: Routine, extra: Map<String, String> = emptyMap(),
+    ): SkillOutput =
+        when (val r = RoutineRunner(ctx.android).run(id, routine, extra)) {
             is RoutineRunner.Result.Done -> Said(r.speech, r.page)
             RoutineRunner.Result.Stopped -> Said(ctx.getString(R.string.web_stopped))
             is RoutineRunner.Result.Failed -> Said(ctx.getString(R.string.web_failed))
