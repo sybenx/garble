@@ -44,8 +44,21 @@ class RoutineRunner(private val context: Context) {
 
                     "native" -> {
                         val native = NativeStep.ALL[step.name] ?: error("unknown step ${step.name}")
-                        // the site often gets its pass by itself in a while: only then ask the user
-                        if (!waitFor(40_000) { native.ready(context, session, since) }) {
+                        // the site often gets its pass by itself in a while; but once it shows its
+                        // sign-in, show it to the user at once rather than at the end of the wait
+                        var ready = waitUntilReadyOrSignIn(session) { native.ready(context, session, since) }
+                        if (!ready) {
+                            // a sign-in learned before (the optional steps just before this one)
+                            // that came up after they were passed: fill it in, then wait again
+                            val learnedSignIn = steps.subList(0, i).takeLastWhile { it.optional }
+                                .filter { onPage(session, it) }
+                            if (learnedSignIn.isNotEmpty()) {
+                                Log.d(TAG, "replaying ${learnedSignIn.size} sign-in steps")
+                                learnedSignIn.forEach { perform(session, it, secrets, 4_000) }
+                                ready = waitUntilReadyOrSignIn(session) { native.ready(context, session, since) }
+                            }
+                        }
+                        if (!ready) {
                             val learned = help(session, R.string.web_sign_in_message, null, secrets) {
                                 native.ready(context, session, since)
                             } ?: return Result.Stopped
@@ -177,6 +190,43 @@ class RoutineRunner(private val context: Context) {
 
         /** How tall the hidden page is laid out for the picture, so the part it shows is drawn. */
         private const val PICTURE_LAYOUT_HEIGHT = 12_000
+
+        /** A sign-in's address, for a form that asks for the username before any password. */
+        private val LOGIN_URL = Regex("(?i)(log-?in|sign-?in|sign_in|/auth|//access\\.|/sso)")
+
+        /**
+         * Waits up to [maxMs] for [ready]. Returns false early, so the page is shown, once the page
+         * is a sign-in: a password field for [passwordMs], or a sign-in address for [addressMs]
+         * (the redirects of a sign-in that goes through by itself pass such addresses quickly).
+         */
+        suspend fun waitUntilReadyOrSignIn(
+            session: WebSession,
+            maxMs: Long = 40_000,
+            passwordMs: Long = 1_000,
+            addressMs: Long = 3_000,
+            ready: suspend () -> Boolean,
+        ): Boolean {
+            var since: Long? = null
+            var isReady = false
+            waitFor(maxMs) {
+                if (ready()) {
+                    isReady = true
+                    return@waitFor true
+                }
+                val page = session.page()
+                val password = page.signIn
+                if (!password && !LOGIN_URL.containsMatchIn(page.url)) {
+                    since = null
+                    return@waitFor false
+                }
+                val now = android.os.SystemClock.elapsedRealtime()
+                val start = since ?: now.also { since = it }
+                (now - start >= if (password) passwordMs else addressMs).also {
+                    if (it) Log.d(TAG, "sign-in shown after ${now - start} ms on it")
+                }
+            }
+            return isReady
+        }
 
         suspend fun waitFor(ms: Long, check: suspend () -> Boolean): Boolean =
             withTimeoutOrNull(ms) {
