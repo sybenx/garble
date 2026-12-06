@@ -66,7 +66,11 @@ class WebRoutinesSkill(
                     else ctx.android.getString(R.string.web_learned, routine.phrase)
                 )
             }
-            is Input.Run -> RoutineOutput.start(ctx, correspondingSkillInfo, yesNo, inputData.id, inputData.routine)
+            is Input.Run -> if (inputData.id == "clock_in") {
+                // the preloaded "clock me in" routine: only at work, as WorkClockSkill
+                org.stypox.dicio.skills.work_clock.AtWorkCheck.refusal(ctx)?.let { RoutineOutput.Said(it) }
+                    ?: RoutineOutput.start(ctx, correspondingSkillInfo, yesNo, inputData.id, inputData.routine)
+            } else RoutineOutput.start(ctx, correspondingSkillInfo, yesNo, inputData.id, inputData.routine)
             Input.None -> RoutineOutput.Said(ctx.getString(R.string.web_failed))
         }
 
