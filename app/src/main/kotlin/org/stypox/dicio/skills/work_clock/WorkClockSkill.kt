@@ -21,7 +21,8 @@ import org.stypox.dicio.util.getString
 /**
  * "clock me in", "clock out", "am I clocked in": the preloaded Paylocity website routines
  * (assets/routines/clock_*.json), with more ways to say them than a routine's one phrase.
- * Clocking in and out just happens, with no "are you sure" question.
+ * Clocking in and out just happens, with no "are you sure" question; clocking in only works at
+ * work (AtWorkCheck).
  */
 class WorkClockSkill(
     correspondingSkillInfo: WorkClockInfo,
@@ -58,6 +59,7 @@ class WorkClockSkill(
         suspend fun clockIn(
             ctx: SkillContext, info: SkillInfo, yesNo: StandardRecognizerData<UtilYesNo>, role: String?,
         ): SkillOutput {
+            AtWorkCheck.refusal(ctx)?.let { return RoutineOutput.Said(it) }
             val store = PaylocityStore(ctx.android)
             val asked = System.currentTimeMillis()
             val out = start(ctx, "clock_in", role?.let { mapOf("role" to it) }.orEmpty())

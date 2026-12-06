@@ -25,4 +25,10 @@
     <string name="work_clock_shortcut_out">Clock out</string>
     <string name="work_clock_shortcut_status">Am I clocked in?</string>
     <string name="work_clock_cancelled">Okay, not now</string>
+    <string name="work_clock_not_at_work">Not clocking you in: you are %1$s from work</string>
+    <string name="work_clock_no_work_place">Not clocking you in: I don\'t know where work is yet. When you get there, say this is my work</string>
+    <string name="work_clock_work_not_on_map">Not clocking you in: I can\'t find your work address on the map. When you get there, say this is my work</string>
+    <string name="work_clock_location_no_access">Not clocking you in: I need your location to see that you are at work</string>
+    <string name="work_clock_location_off">Not clocking you in: turn on location so I can see that you are at work</string>
+    <string name="work_clock_location_no_fix">Not clocking you in: I couldn\'t tell where you are. Try again in a moment</string>
 </resources>

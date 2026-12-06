@@ -10,6 +10,9 @@ Read this before changing any skill. These are settled; do not reopen them.
   unless he names another.
 - Only what he says on top replaces those: "clock me in as driver" sends Driver (with Flex).
 - Do not remember past clock-ins and reuse them, and do not use Paylocity's own defaults.
+- Clocking in only works at work: the phone must be near the work place saved in Garble
+  ("this is my work"). Otherwise Garble says why and does not clock in (`AtWorkCheck.kt`).
+  Clocking out is never checked.
 - Clocking out also just happens, with no question.
 - Paylocity sign-in: Aaron signs in once; after that Garble signs in by itself in the hidden
   browser. Never make a design that shows him the sign-in page on every clock-in.
