@@ -40,6 +40,10 @@
     <!-- device: Do Not Disturb and Bluetooth -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- gar:car: the hands-free link to a car or headset (voice recognition, SCO) before
+         Android 12, and choosing it as the call route -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <!-- gar:settings: brightness, screen timeout and auto-rotate (the "Modify system settings"
          access, which the user allows on Android's page) and whether Wi-Fi is on -->
@@ -94,7 +98,7 @@
 
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
-                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <!-- GAR: VOICE_COMMAND moved to GarVoiceCommandActivity (gar:car) -->
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
@@ -105,6 +109,22 @@
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
+        </activity>
+
+        <!-- GAR (gar:car): a Bluetooth device's voice button, which Android's hands-free profile
+             sends as VOICE_COMMAND. No window: it accepts the press on the link and starts the
+             session headless, in the sheet or in MainActivity (GarCarRules.buttonRoute). -->
+        <activity
+            android:name=".gar.car.GarVoiceCommandActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- GAR: shows Garble's browser for learning or helping a website routine (gar/web) -->

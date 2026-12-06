@@ -26,6 +26,9 @@ enum class GarVoiceStart(val key: String) {
     /** The wake word. */
     HOTWORD("hotword"),
 
+    /** A Bluetooth device's voice button: the car's, a headset's (`VOICE_COMMAND`, gar:car). */
+    CAR_BUTTON("car_button"),
+
     /** Typed in the home screen's text field. */
     TYPED("typed"),
 

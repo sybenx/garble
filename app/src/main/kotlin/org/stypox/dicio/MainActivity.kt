@@ -93,7 +93,11 @@ class MainActivity : BaseActivity() {
 
     private fun handleWakeWordTurnOnScreen(intent: Intent?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
-            intent?.action == ACTION_WAKE_WORD
+            (intent?.action == ACTION_WAKE_WORD ||
+                // GAR: the car's voice button when GAR isn't the assistant (gar:car)
+                intent?.getBooleanExtra(
+                    org.stypox.dicio.gar.car.GarVoiceCommandActivity.EXTRA_WAKE_SCREEN, false
+                ) == true)
         ) {
             // Dicio was started anew based on a wake word,
             // turn on the screen to let the user see what is happening

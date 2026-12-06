@@ -85,6 +85,17 @@ class GarSettingsViewModel @Inject constructor(
     fun setAssistFullScreen(value: Boolean) =
         updateData { it.setAssistFullScreen(value) }
 
+    /** gar:car: the paired devices marked as the user's car, as (address, name). */
+    fun setCarDevices(devices: List<Pair<String, String>>) = updateData { builder ->
+        builder.clearCarDevices()
+        devices.forEach { (address, name) ->
+            builder.addCarDevices(GarCarDevice.newBuilder().setAddress(address).setName(name))
+        }
+    }
+
+    fun setCarMessagesWhenLocked(value: Boolean) =
+        updateData { it.setCarMessagesWhenLocked(value) }
+
     /** Zips the voice log and opens the share sheet. */
     fun shareVoiceLog() = GarVoiceLog.share(getApplication<Application>())
 

@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Process
 import android.util.Log
 import cc.aaro.gar.stt.AudioCtx
+import org.stypox.dicio.gar.car.GarHandsFree
 import java.io.IOException
 import kotlin.math.max
 
@@ -19,13 +20,22 @@ import kotlin.math.max
 class AudioRecordPcmSource : PcmSource {
     private var record: AudioRecord? = null
     private var shorts: ShortArray? = null
+    private var holdsLink = false
 
     override fun start() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+        // gar:car: with a hands-free device connected, the call-style link opens first and the
+        // mic is the device's; without one this returns null at once (gar/DESIGN.md, "Driving
+        // and Bluetooth hands-free")
+        holdsLink = true
+        val linkMic = GarHandsFree.captureStarting()
         val opened = open(AudioFormat.ENCODING_PCM_FLOAT)
             ?: open(AudioFormat.ENCODING_PCM_16BIT)?.also { shorts = ShortArray(0) }
             ?: throw IOException("Could not open the microphone")
         record = opened
+        if (linkMic != null) {
+            opened.preferredDevice = linkMic
+        }
         try {
             opened.startRecording()
         } catch (e: IllegalStateException) {
@@ -85,6 +95,10 @@ class AudioRecordPcmSource : PcmSource {
             record?.activeRecordingConfiguration?.isClientSilenced == true
 
     override fun stop() {
+        if (holdsLink) {
+            holdsLink = false
+            GarHandsFree.captureEnded()
+        }
         val record = record ?: return
         this.record = null
         try {

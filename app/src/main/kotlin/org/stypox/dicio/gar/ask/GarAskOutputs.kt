@@ -167,9 +167,15 @@ class GarPickOutput<T>(
     /** The words a name answer is compared with, e.g. an event's title. */
     private val nameOf: (T) -> String,
     private val onPick: suspend (SkillContext, T) -> SkillOutput,
-) : SkillOutput {
+) : SkillOutput, org.stypox.dicio.gar.car.GarDrivingSpeech {
 
     override fun getSpeechOutput(ctx: SkillContext): String = question(ctx)
+
+    // gar:car: in driving mode the choices are said when the question doesn't name them
+    override fun drivingSpeech(ctx: SkillContext): String =
+        org.stypox.dicio.gar.car.GarDriving.sayChoices(
+            ctx, question(ctx), options.map { spoken(ctx, it) }
+        )
 
     override fun getInteractionPlan(ctx: SkillContext): InteractionPlan =
         InteractionPlan.StartSubInteraction(

@@ -14,6 +14,8 @@
 # - confirm_text: the confirmation question; {slot} is replaced by the slot's value, or by nothing
 #   when an optional slot was left out. A map gives one text per value of the tool's enum slot.
 # - on_lock_screen (default false): the model's calls may run while the phone is locked.
+#   Connected to a car the user marked, call_contact and navigate run locked too, and
+#   read_notifications and sms_send with "Messages in the car without unlocking" on (gar:car).
 # - keywords (optional): words or phrases of which the utterance must contain one, or GAR drops
 #   the model's call of the tool as a misroute ("good morning" -> current_time). Matched on whole
 #   words, also with a common ending ("alarm" ~ "alarms"); the tool's examples must contain one.

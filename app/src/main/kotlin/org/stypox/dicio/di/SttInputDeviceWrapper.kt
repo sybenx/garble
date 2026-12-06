@@ -203,6 +203,12 @@ class SttInputDeviceWrapperImpl(
         } else {
             uiStateJob = scope.launch {
                 newSttInputDevice.uiState.collect {
+                    // GAR (gar:car): listening holds the hands-free link
+                    org.stypox.dicio.gar.car.GarHandsFree.sttBusy(
+                        it == SttState.Listening || it == SttState.Transcribing ||
+                            it == SttState.WaitingForResult ||
+                            (it as? SttState.Loading)?.thenStartListening == true
+                    )
                     _uiState.emit(it)
                     // GAR: no earcon for a continued-listening window
                     if (it == SttState.Listening && !isBriefWindow(newSttInputDevice)) {
@@ -247,6 +253,10 @@ class SttInputDeviceWrapperImpl(
                 }
             )
             .build()
+        // GAR (gar:car): over the hands-free link when a device is connected, so the car plays it
+        if (org.stypox.dicio.gar.car.GarHandsFree.playEarcon(appContext, resid, attributes)) {
+            return
+        }
         val mediaPlayer = MediaPlayer.create(appContext, resid, attributes, 0)
         mediaPlayer.setVolume(0.75f, 0.75f)
         mediaPlayer.start()

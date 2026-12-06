@@ -63,6 +63,10 @@ class PlacesDeps(
     val yesNo: (SkillContext) -> org.dicio.skill.standard.StandardRecognizerData<Sentences.UtilYesNo>? =
         { Sentences.UtilYesNo[it.sentencesLanguage] },
     val card: (SkillContext) -> CardPlaces = CardPlaces::of,
+    // gar:car: directions run on a locked phone while connected to a marked car
+    val carAllowsNavigation: () -> Boolean = {
+        org.stypox.dicio.gar.car.GarCarLock.carAllows(org.stypox.dicio.gar.car.LockedAction.NAVIGATE)
+    },
     // GAR: "Navigate with", "Find addresses online", the lookup and its cache, the contacts for
     // "take me to Sarah's", and what a saved place is called on a pin ("home")
     val prefs: (SkillContext) -> NavigationPrefs = NavigationPrefs::of,

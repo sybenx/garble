@@ -20,6 +20,11 @@ import org.stypox.dicio.util.getString
 class MissingPermissionsSkillOutput(
     private val skill: SkillInfo
 ) : SkillOutput {
+    // GAR (gar:car): what is missing, for the spoken line in driving mode
+    fun permissionsText(ctx: SkillContext): String? =
+        skill.neededPermissions.takeIf { it.isNotEmpty() }
+            ?.let { commaJoinPermissions(ctx.android, it) }
+
     override fun getSpeechOutput(ctx: SkillContext): String =
         ctx.getString(
             R.string.eval_missing_permissions,

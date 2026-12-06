@@ -72,7 +72,11 @@ class CallLogSkill(
         val history = history(ctx)
         if (inputData is CallLogRequest.Call) {
             return CallBack.output(
-                ctx, inputData.target, telephone, history, isLocked(ctx),
+                ctx, inputData.target, telephone, history,
+                // GAR: in a marked car the call back runs on a locked phone (gar:car)
+                isLocked(ctx) && !org.stypox.dicio.gar.car.GarCarLock.carAllows(
+                    org.stypox.dicio.gar.car.LockedAction.CALL
+                ),
                 granted = { granted(ctx, it) },
             )
         }

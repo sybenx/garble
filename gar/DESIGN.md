@@ -4669,6 +4669,7 @@ timer.
 | `ANSWER_PHONE_CALLS` | calls | `TelecomManager.acceptRingingCall` and `endCall` (runtime, phone group). |
 | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | places (and weather) | Where am I, "here" for home or work, sharing the location: asked only when one of those runs, precise or approximate as the user picks; weather asks for coarse only after "use my location". `uses-feature` location and GPS with `required="false"`. |
 | `READ_PHONE_STATE` | calls | Whether a call rings or is on (`TelephonyManager.callState`) and the call screen (`showInCallScreen`); `isRinging` would need `MODIFY_PHONE_STATE`. |
+| `BLUETOOTH` (`maxSdkVersion` 30), `MODIFY_AUDIO_SETTINGS` | car | The hands-free link to a car or headset: voice recognition on the hands-free profile before Android 12 (`BLUETOOTH_CONNECT` from 12 on), and choosing the device as the call route (both normal permissions). |
 
 The `gar:timer` block has no components any more (timers are the clock app's). The alarm, the
 conversation and the everyday answers need no new permission: notification access for the
@@ -4684,3 +4685,137 @@ permissions are the existing skills', notification access Dicio's listener.
 The `gar:media` block adds `GarSleepTimerReceiver` (not exported), the media sleep timer's exact
 alarm (`USE_EXACT_ALARM` above). Messages, email and the media sessions need no new
 permission either: notification access is Dicio's listener, contacts Dicio's `READ_CONTACTS`.
+
+## Driving and Bluetooth hands-free
+
+Garble in a car over plain Bluetooth hands-free, without Android Auto: the phone stays locked in
+a pocket or a cubby and the steering-wheel voice button starts it. Code in
+`org.stypox.dicio.gar.car`. The decisions are plain functions in `GarCarRules` and the state
+machine `GarLinkPlan`, tested in `GarCarRulesTest` and `GarLinkPlanTest`. The Android side
+(`GarHandsFree`, `GarCarLock`, `GarVoiceCommandActivity`, `GarCarSetting`) only gathers facts
+and acts on them. With no hands-free device connected, or without the Nearby devices permission,
+none of this does anything and every path is the one from before.
+
+### The link
+
+When a hands-free device is connected (a car, earbuds or a headset), a session talks through its
+call-style link instead of the phone. The link is HFP voice recognition: Garble calls
+`BluetoothHeadset.startVoiceRecognition(device)`, the device opens its call audio (SCO), and
+Android then makes that audio the call route on its own (`BtHelper.onScoAudioStateChanged` sets
+Bluetooth SCO on for audio it didn't start), so the mic records from the device. Voice
+recognition was picked over `AudioManager.setCommunicationDevice` because it is also what
+accepts a press of the car's button, and because the car treats it as a voice session: it
+switches away from the radio or whatever source plays and shows its own voice screen. If the
+device refuses it, Garble asks for the device as the communication device (Android 12 on) or for
+a plain SCO connection (before), and if that fails too it uses the phone. While the link is open
+Garble holds transient audio focus, so music apps on the phone pause and come back after.
+
+`GarCarRules.chooseLink` picks the device: never during a call, a ringing phone or another
+app's voice call (`GarContinuedListening.inCall`), never while the song skill stands down; with
+several devices the one Android calls through, then a marked car, then any car, then the first.
+
+`GarLinkPlan` decides when. Holders take it: the button press, the capture, speech recognition
+while busy (`SttInputDeviceWrapper` reports its state), a spoken request while it is answered
+(the evaluator), speech while queued (`AndroidTtsSpeechDevice`), and the start and end sounds.
+The first holder opens the link and it closes 1.5 s after the last one left. The linger covers
+the short gaps inside one session, between a question and listening again or between the
+capture and the answer, so the music doesn't come back for a second in the middle; 1.5 s is
+short enough that music is back right after the last word. A capture waits for the link at
+most 2 s from when it was asked for, then records from the phone; a link that comes up later is
+still used for the rest of the session. HFP audio usually connects in well under a second, so 2 s
+only runs out when something is wrong.
+
+What uses it:
+- The mic (`AudioRecordPcmSource`) waits for the link before it opens, keeps
+  `VOICE_RECOGNITION` as its source (the call route applies to it) and also sets the device's mic
+  as the record's preferred device.
+- Speech is said once the link is up or given up on, with `KEY_PARAM_STREAM =
+  STREAM_VOICE_CALL` for that utterance only, so it goes over the call channel at the car's call
+  volume. Without the link nothing about the utterance changes.
+- The start-listening and no-input sounds play over the link with
+  `USAGE_VOICE_COMMUNICATION` after it is up, so they are heard in the car. Their on/off setting
+  still applies.
+- The song skill stands down while it records: the link closes, Garble waits 1 s for the car to
+  switch back to its music, and records from the phone as before.
+
+The wake word keeps the phone's mic. Holding the link open to listen for it would take the car's
+audio away from music the whole drive.
+
+A call wins at any time. A call starting (the audio mode goes to in call or ringing, Android 12
+on) closes the link and stops the session; Android's hands-free service also ends voice
+recognition by itself when a call starts. If the link goes away mid-session (Bluetooth drops,
+the car turns off), the session stops listening and speaking rather than carry on through the
+phone's speaker; the user presses the button again. If it goes away before it ever came up, the
+session carries on with the phone's mic.
+
+### The voice button
+
+A press of the car's voice button reaches the app as `startActivity(ACTION_VOICE_COMMAND)` from
+Android's hands-free service (`HeadsetSystemInterface.activateVoiceRecognition`), not through the
+voice interaction session. The service then waits 5 s (`sStartVrTimeoutMs`) for the app to accept
+with `startVoiceRecognition(device)`, or tells the car it failed. So `VOICE_COMMAND` moved from
+MainActivity to `GarVoiceCommandActivity`, a no-window activity that opens the link at once (which
+accepts the press), starts the session and finishes. `GarCarRules.buttonRoute` decides how:
+- Garble's own screen is in front: MainActivity takes it as before.
+- Locked or screen off, Garble the digital assistant: headless. Nothing is shown and the screen
+  stays off; it listens and answers out loud. The active assistant may use the mic from the
+  background, so the phone can stay in the pocket. A locked phone forgets the conversation first,
+  as the other lock screen paths do.
+- Locked or screen off, Garble not the assistant: MainActivity over the lock screen with the
+  screen on, like the wake word, because only a visible app may use the mic then.
+- Unlocked and awake: the assistant sheet over the open app, so a navigation app stays in view,
+  or MainActivity with "Open the full app for the assistant" on.
+
+A second press within 0.5 s is dropped. The voice log records these turns as `start:
+car_button`.
+
+### Driving mode
+
+On while a car is connected: a device the user marked as their car, or one whose Bluetooth
+class says car audio or hands-free kit (`GarCarRules.driving`). Earbuds and headsets use the link
+but don't turn it on. In driving mode:
+- Everything is said. Answers that only showed something on their card say it: an output that
+  implements `GarDrivingSpeech` gives its driving text, which the evaluator says instead of the
+  usual speech (`GarCarRules.answerSpeech`). The telephone skill's "I found 3 contacts, which one
+  shall I call?" becomes "Which one? Mom, Dad or Sam?"; GAR's pick questions add their choices
+  when the question doesn't name them (`GarCarRules.sayChoices`). Most of GAR's questions already
+  said their choices (slot questions, texts, maps apps, contact trips, agenda).
+- Confirmations are short: "OK, not calling." for a declined call. Calls themselves say nothing,
+  the call starts.
+- Errors are said (`GarCarRules.speaksError`): the mic's own plain sentences ("Another app is
+  using the microphone. Try again in a moment.") or "Sorry, that didn't work. Try again." A
+  missing permission says what it is for and to open Garble when parked.
+- After a question it listens again by itself, as every spoken question already did. Continued
+  listening after plain answers is not added for driving: the answer ends, the link closes and
+  the music comes back.
+- Chips and cards stay as they are. Every choice they offer is also answered by voice.
+
+### Lock rule
+
+"Your car" (Assistant and voice > In the car) lists the paired Bluetooth devices, cars first, to
+mark as the user's car (`car_devices = 90` in gar_settings.proto, address and name). It asks for
+Nearby devices access first. "Messages in the car without unlocking" (`car_messages_when_locked
+= 91`) is off by default.
+
+On a locked phone connected to a marked car (`GarCarRules.lockAllows`):
+- Calls run: the model's `call_contact`, calling back from the call log.
+- Directions run: the model's `navigate`, directions to a contact's address.
+- With the messages setting on, reading messages aloud and replying by voice run too:
+  `MessagesFlow`, the model's `read_notifications` and `sms_send`.
+- Everything else stays behind the unlock: opening apps, email, the calendar, saving places,
+  the call log list.
+
+Not connected to a marked car, every check answers exactly as before. A device that only says
+it is a car but isn't marked doesn't unlock anything. The checks are the existing ones in
+`GarFallback`, `MessagesFlow`, `CallBack`, `CallLogSkill` and `ContactTrips`, each asking
+`GarCarLock` only once the phone is locked and a car is marked. The skills Dicio's sentences match
+were never locked and still aren't. What a navigation app does over the lock screen is that
+app's own behaviour.
+
+### Not checked
+
+Nothing here has run in a car or with a Bluetooth device. Read from Android's sources: the
+`VOICE_COMMAND` path, the 5 s acceptance, and that external SCO becomes the call route. Not known:
+whether the Maverick's SYNC sends the phone's assistant on a short or a long press, how long its
+SCO takes to come up, whether GrapheneOS lets a background assistant record while the screen is
+off, and how the navigation app behaves when started on a locked phone.

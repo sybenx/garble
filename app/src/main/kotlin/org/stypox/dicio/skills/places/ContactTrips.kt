@@ -219,7 +219,8 @@ class ContactTrips(private val flow: PlacesFlow) {
         val book = deps.contacts(ctx)
         val trip = try {
             ContactTrip.decide(
-                target, deps.isLocked(ctx), book.allowed,
+                // gar:car: directions to a contact run on a locked phone in a marked car
+                target, deps.isLocked(ctx) && !deps.carAllowsNavigation(), book.allowed,
                 find = { said, how -> ContactTrip.find(book.names(), said, how) },
                 addresses = { book.values(it, ContactField.ADDRESS) },
             )

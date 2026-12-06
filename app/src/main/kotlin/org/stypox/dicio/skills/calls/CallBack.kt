@@ -113,7 +113,13 @@ object CallBack {
             return null
         }
         val target = parse(who) ?: return null
-        return output(ctx, target, telephone, AndroidCallHistory(ctx.android), isLocked(ctx))
+        // GAR: in a marked car the call back runs on a locked phone (gar:car)
+        return output(
+            ctx, target, telephone, AndroidCallHistory(ctx.android),
+            isLocked(ctx) && !org.stypox.dicio.gar.car.GarCarLock.carAllows(
+                org.stypox.dicio.gar.car.LockedAction.CALL
+            ),
+        )
     }
 
     /**

@@ -82,10 +82,16 @@ class SkillEvaluatorImpl(
                 garSettings.data.collect {
                     GarContinuedListening.enabled = GarContinuedListening.settingOn(it)
                     GarSpeechMode.speakTypedAnswers = it.speakTypedAnswers
+                    org.stypox.dicio.gar.car.GarCarLock.update(it) // gar:car
                 }
             } catch (throwable: Throwable) {
                 Log.w(TAG, "Could not follow GAR's settings", throwable)
             }
+        }
+        // GAR (gar:car): the hands-free link went away mid-session (Bluetooth dropped, a call)
+        org.stypox.dicio.gar.car.GarHandsFree.onStopSession = {
+            sttInputDevice.stopListening()
+            skillContext.speechOutputDevice.stopSpeaking()
         }
     }
 
@@ -116,8 +122,19 @@ class SkillEvaluatorImpl(
             GarContinuedListening.onInput() // a newer input: no window for an older answer
             GarTurnElement.of(it, continued, isLocked())
         }
+        // GAR (gar:car): a spoken request keeps the hands-free link while it is answered
+        val holdsLink = (event as? InputEvent.Final)?.spoken == true
+        if (holdsLink) {
+            org.stypox.dicio.gar.car.GarHandsFree.hold(org.stypox.dicio.gar.car.LinkHolder.TURN)
+        }
         scope.launch(GarVoiceLog.input(event) + (turn ?: EmptyCoroutineContext)) {
-            suspendProcessInputEvent(event)
+            try {
+                suspendProcessInputEvent(event)
+            } finally {
+                if (holdsLink) {
+                    org.stypox.dicio.gar.car.GarHandsFree.drop(org.stypox.dicio.gar.car.LinkHolder.TURN)
+                }
+            }
         }
     }
 
@@ -251,7 +268,10 @@ class SkillEvaluatorImpl(
             val mode = turn?.mode
             val shownOnly = turn?.continued == true &&
                 GarContinuedListening.silentInContinued(output)
-            val speech = output.getSpeechOutput(skillContext)
+            // GAR (gar:car): in driving mode, what the card would show is said
+            val speech = org.stypox.dicio.gar.car.GarDriving.speech(
+                output, skillContext, output.getSpeechOutput(skillContext)
+            )
             val spoke = !shownOnly && GarSpeechMode.speaks(mode, speech)
             addInteractionFromPending(output, spoken = spoke) // GAR: spoken
             speech.let {
@@ -422,9 +442,22 @@ class SkillEvaluatorImpl(
         false
     }
 
-    private fun addErrorInteractionFromPending(throwable: Throwable) {
+    private suspend fun addErrorInteractionFromPending(throwable: Throwable) { // GAR: suspend
         Log.e(TAG, "Error while evaluating skills", throwable)
         addInteractionFromPending(ErrorSkillOutput(throwable, true))
+        // GAR (gar:car): in driving mode errors are said too, nobody reads the card
+        val typed = GarTurnElement.current()?.mode == GarInputMode.TYPED
+        scope.launch(Dispatchers.Main) {
+            if (org.stypox.dicio.gar.car.GarCarRules.speaksError(
+                    org.stypox.dicio.gar.car.GarDriving.active(), typed
+                )
+            ) {
+                GarSpeechMode.speak(
+                    skillContext.speechOutputDevice, GarInputMode.SPOKEN,
+                    org.stypox.dicio.gar.car.GarDriving.errorSpeech(skillContext, throwable),
+                )
+            }
+        }
     }
 
     // GAR: spoken, whether the answer is said by TTS (QuestionAnswer.spoken)

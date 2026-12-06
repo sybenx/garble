@@ -1,6 +1,5 @@
 package org.stypox.dicio.skills.messages
 
-import android.app.KeyguardManager
 import cc.aaro.gar.router.resolve.NameMatcher
 import org.dicio.skill.context.SkillContext
 import org.dicio.skill.skill.SkillOutput
@@ -50,8 +49,11 @@ class ReadMemory(private val now: () -> Long = System::currentTimeMillis) {
  */
 class MessagesFlow(
     val sourceFor: (SkillContext) -> MessageSource = { NotificationMessageSource(it.android) },
+    // GAR: while connected to a marked car with "Messages while locked" on, not locked for them
     private val isDeviceLocked: (SkillContext) -> Boolean = { ctx ->
-        ctx.android.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
+        org.stypox.dicio.gar.car.GarCarLock.lockedFor(
+            ctx.android, org.stypox.dicio.gar.car.LockedAction.MESSAGES
+        ) // keyguard first; the car rule is only asked about on a locked phone
     },
     val memory: ReadMemory = ReadMemory.shared,
     val textFlow: () -> SmsFlow = { SmsFlow() },

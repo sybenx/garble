@@ -256,6 +256,18 @@ private fun GarVoiceScreen(
             ).Render(GarContinuedListening.settingOn(settings), viewModel::setContinuedListening)
         }
 
+        /* IN THE CAR (gar:car) */
+        item { SettingsCategoryTitle(stringResource(R.string.gar_car_title)) }
+        item { org.stypox.dicio.gar.car.GarCarSetting(settings, viewModel::setCarDevices) }
+        item {
+            BooleanSetting(
+                title = stringResource(R.string.gar_car_messages_locked),
+                icon = Icons.Default.Lock,
+                descriptionOn = stringResource(R.string.gar_car_messages_locked_on),
+                descriptionOff = stringResource(R.string.gar_car_messages_locked_off),
+            ).Render(settings.carMessagesWhenLocked, viewModel::setCarMessagesWhenLocked)
+        }
+
         /* SPOKEN ANSWERS */
         item { SettingsCategoryTitle(stringResource(R.string.gar_voice_spoken_title)) }
         item {

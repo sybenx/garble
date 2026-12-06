@@ -130,6 +130,11 @@ class GarFallbackImpl(
     private val routerSource: GarRouterSource,
     private val logger: GarLogger,
     private val isDeviceLocked: () -> Boolean = { false },
+    /**
+     * Whether a tool that waits for the unlock may run on the locked phone anyway: the car rule
+     * (gar/DESIGN.md, "Driving and Bluetooth hands-free"), by tool name
+     */
+    private val lockAllows: (String) -> Boolean = { false },
     private val timerNames: () -> List<String?> = { listOf() },
     /**
      * Says that the answer takes a moment ("One moment."), once, when the model is still loading
@@ -155,6 +160,11 @@ class GarFallbackImpl(
         },
         // read once per input: the clock app's timers that GAR started and still remembers (a
         // failed read only skips the check of this input)
+        lockAllows = { tool ->
+            org.stypox.dicio.gar.car.GarCarLock.carAllows(
+                org.stypox.dicio.gar.car.GarCarRules.actionOfTool(tool)
+            )
+        },
         timerNames = { GarStartedTimers.get(context).current().map { it.name } },
         sayLoading = { ctx ->
             // the turn's own mode: a typed request gets nothing said, as its answer
@@ -266,7 +276,7 @@ class GarFallbackImpl(
                     // does (with no match, they stay and the text fallback asks to repeat)
                     ranker.removeAllBatches()
 
-                    if (!target.tool.onLockScreen && isDeviceLocked()) {
+                    if (!target.tool.onLockScreen && isDeviceLocked() && !lockAllows(target.tool.name)) {
                         turn?.modelLocked()
                         return Pair(
                             utterance,

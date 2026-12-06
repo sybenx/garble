@@ -112,6 +112,19 @@ message GarSettings {
   // gar:apps: people's ids in other apps, for "call Maddy on Messenger" (AppLinkStore), one per
   // person and app
   repeated GarAppLink app_links = 80; // GAR
+  // gar:car: the paired Bluetooth devices the user marked as their car. While one is connected,
+  // calls and directions work on a locked phone (gar/DESIGN.md, "Driving and Bluetooth hands-free")
+  repeated GarCarDevice car_devices = 90; // GAR
+  // gar:car: while connected to a marked car, read messages aloud and reply by voice on a locked
+  // phone too. Off by default
+  bool car_messages_when_locked = 91; // GAR
+}
+
+// gar:car: a device marked as the user's car: its Bluetooth address, and its name when marked
+// (shown if it is no longer paired)
+message GarCarDevice {
+  string address = 1;
+  string name = 2;
 }
 
 // gar:apps: a person's id in another app. app is the LinkedApps key ("messenger"),

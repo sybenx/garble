@@ -39,6 +39,10 @@ class App : Application() {
         garTrace("Gar:GarStartedTimers.get") { GarStartedTimers.get(this) }
         // GAR: remembered facts, for ranking
         garTrace("Gar:GarNotes.get") { org.stypox.dicio.skills.notes.GarNotes.get(this) }
+        // GAR: Bluetooth hands-free devices, for the car (gar/DESIGN.md)
+        garTrace("Gar:GarHandsFree.install") {
+            org.stypox.dicio.gar.car.GarHandsFree.install(this)
+        }
         // GAR: the voice log
         garTrace("Gar:GarVoiceLog.install") {
             org.stypox.dicio.gar.voicelog.GarVoiceLog.install(this)

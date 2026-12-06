@@ -50,7 +50,18 @@ class AndroidSongRecorder(private val context: Context) : SongRecorder {
         ) {
             return RecordingResult.Failure.NO_PERMISSION
         }
-        return withContext(Dispatchers.IO) { recordGranted(millis, onProgress) }
+        // gar:car: the music must play and the phone's mic hear it, so the hands-free link goes
+        // away while recording; the car takes a moment to switch back to its music
+        val linkWasUp = org.stypox.dicio.gar.car.GarHandsFree.linkUp
+        org.stypox.dicio.gar.car.GarHandsFree.standDown(true)
+        try {
+            if (linkWasUp) {
+                kotlinx.coroutines.delay(LINK_SETTLE_MILLIS)
+            }
+            return withContext(Dispatchers.IO) { recordGranted(millis, onProgress) }
+        } finally {
+            org.stypox.dicio.gar.car.GarHandsFree.standDown(false)
+        }
     }
 
     @SuppressLint("MissingPermission") // checked in record()
@@ -131,6 +142,7 @@ class AndroidSongRecorder(private val context: Context) : SongRecorder {
          * listening meanwhile): a second capture from the same source in the same app is shared
          * by the audio HAL, where another source (UNPROCESSED) could fail or silence one of them.
          */
+        private const val LINK_SETTLE_MILLIS = 1_000L // gar:car
         private const val SOURCE = MediaRecorder.AudioSource.VOICE_RECOGNITION
         private const val CHANNEL = AudioFormat.CHANNEL_IN_MONO
         private const val ENCODING = AudioFormat.ENCODING_PCM_16BIT

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GAR (gar:car): driving and Bluetooth hands-free, gar/DESIGN.md -->
+<resources>
+    <!-- Assistant and voice settings -->
+    <string name="gar_car_title">In the car</string>
+    <string name="gar_car_device">Your car</string>
+    <string name="gar_car_device_none">Pick your car from your Bluetooth devices. In your car, Garble can call and give directions without you unlocking your phone.</string>
+    <string name="gar_car_pick_title">Pick your car</string>
+    <string name="gar_car_pick_empty">Nothing is connected to this phone over Bluetooth yet. Connect your car in your phone\'s Bluetooth settings first.</string>
+    <string name="gar_car_pick_save">Save</string>
+    <string name="gar_car_messages_locked">Messages in the car without unlocking</string>
+    <string name="gar_car_messages_locked_on">In your car, Garble reads your messages and sends your replies without you unlocking your phone.</string>
+    <string name="gar_car_messages_locked_off">Garble reads messages only after you unlock your phone, even in your car.</string>
+
+    <!-- Said while driving -->
+    <string name="gar_driving_which_contact">Which one?</string>
+    <string name="gar_driving_choices_separator">", "</string>
+    <string name="gar_driving_choices_or">" or "</string>
+    <string name="gar_driving_ok">OK, not calling.</string>
+    <string name="gar_driving_error">Sorry, that didn\'t work. Try again.</string>
+    <!-- %1$s is what the permissions allow, e.g. "read your contacts, directly call phone numbers" -->
+    <string name="gar_driving_needs_permission">Garble needs your permission first, to %1$s. Open Garble when you\'re parked to allow it.</string>
+</resources>

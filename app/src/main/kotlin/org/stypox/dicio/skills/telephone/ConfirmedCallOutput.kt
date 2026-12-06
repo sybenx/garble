@@ -10,7 +10,11 @@ import org.stypox.dicio.util.getString
 
 class ConfirmedCallOutput(
     val number: String?, // GAR: val, for the follow-ups' memory (gar/followup)
-) : SkillOutput {
+) : SkillOutput, org.stypox.dicio.gar.car.GarDrivingSpeech /* GAR */ {
+    // GAR (gar:car): a short "OK." in driving mode
+    override fun drivingSpeech(ctx: SkillContext): String? =
+        if (number == null) ctx.getString(R.string.gar_driving_ok) else null
+
     override fun getSpeechOutput(ctx: SkillContext): String = if (number == null) {
         ctx.getString(R.string.skill_telephone_not_calling)
     } else {

@@ -23,7 +23,15 @@ class TelephoneOutput(
     private val contacts: List<Pair<String, List<String>>>,
     private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>,
     private val telephone: TelephoneSkill? = null, // GAR: for TelephoneCorrectionSkill, in English
-) : SkillOutput {
+) : SkillOutput, org.stypox.dicio.gar.car.GarDrivingSpeech /* GAR */ {
+    // GAR (gar:car): in driving mode the names are said, not only shown
+    override fun drivingSpeech(ctx: SkillContext): String? = contacts.takeIf { it.isNotEmpty() }
+        ?.let { found ->
+            org.stypox.dicio.gar.car.GarDriving.sayChoices(
+                ctx, ctx.getString(R.string.gar_driving_which_contact), found.map { it.first }
+            )
+        }
+
     override fun getSpeechOutput(ctx: SkillContext): String = if (contacts.isEmpty()) {
         ctx.getString(R.string.skill_telephone_unknown_contact)
     } else {

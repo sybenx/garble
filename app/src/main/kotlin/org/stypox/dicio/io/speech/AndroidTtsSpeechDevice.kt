@@ -18,6 +18,8 @@ class AndroidTtsSpeechDevice(private var context: Context, locale: Locale) : Spe
     // runs after the last one is done, failed or stopped, never while one is still queued
     private val utterances = GarUtteranceTracker()
     private var lastUtteranceId = 0
+    @Volatile
+    private var stopGeneration = 0 // GAR: bumped by stopSpeaking
 
     init {
         textToSpeech = TextToSpeech(context) { status: Int ->
@@ -34,17 +36,17 @@ class AndroidTtsSpeechDevice(private var context: Context, locale: Locale) : Spe
                             }
                             override fun onDone(utteranceId: String) {
                                 // GAR: runs once the last enqueued utterance is finished
-                                utterances.finished(utteranceId)
+                                finished(utteranceId)
                             }
 
                             @Suppress("OVERRIDE_DEPRECATION")
                             @Deprecated("")
                             override fun onError(utteranceId: String) {
-                                utterances.finished(utteranceId) // GAR: a question still listens
+                                finished(utteranceId) // GAR: a question still listens
                             }
 
                             override fun onStop(utteranceId: String, interrupted: Boolean) {
-                                utterances.finished(utteranceId) // GAR
+                                finished(utteranceId) // GAR
                             }
                         })
                     } else {
@@ -59,16 +61,38 @@ class AndroidTtsSpeechDevice(private var context: Context, locale: Locale) : Spe
         }
     }
 
+    // GAR (gar:car): an utterance is over; the last one lets the hands-free link go
+    private fun finished(utteranceId: String) {
+        utterances.finished(utteranceId)
+        if (!utterances.pending) {
+            org.stypox.dicio.gar.car.GarHandsFree.speechEnded()
+        }
+    }
+
     override fun speak(speechOutput: String) {
         if (initializedCorrectly) {
             lastUtteranceId += 1
-            utterances.queued("dicio_$lastUtteranceId") // GAR
-            val result = textToSpeech?.speak(
-                speechOutput, TextToSpeech.QUEUE_ADD, null,
-                "dicio_$lastUtteranceId"
-            )
-            if (result != TextToSpeech.SUCCESS) {
-                utterances.finished("dicio_$lastUtteranceId") // GAR: never queued
+            val id = "dicio_$lastUtteranceId"
+            utterances.queued(id) // GAR
+            // GAR (gar:car): with a hands-free device connected, said once the call-style link is
+            // up, on its call channel (cuts in over the car's radio); else at once, as before
+            val generation = stopGeneration
+            org.stypox.dicio.gar.car.GarHandsFree.beforeSpeech { overLink ->
+                if (generation != stopGeneration) return@beforeSpeech // stopped meanwhile
+                val params = if (overLink) {
+                    android.os.Bundle().apply {
+                        putInt(
+                            TextToSpeech.Engine.KEY_PARAM_STREAM,
+                            android.media.AudioManager.STREAM_VOICE_CALL,
+                        )
+                    }
+                } else {
+                    null
+                }
+                val result = textToSpeech?.speak(speechOutput, TextToSpeech.QUEUE_ADD, params, id)
+                if (result != TextToSpeech.SUCCESS) {
+                    finished(id) // GAR: never queued
+                }
             }
         } else {
             Toast.makeText(context, speechOutput, Toast.LENGTH_LONG).show()
@@ -77,7 +101,9 @@ class AndroidTtsSpeechDevice(private var context: Context, locale: Locale) : Spe
 
     override fun stopSpeaking() {
         utterances.stopped() // GAR: before stop(), whose onStop must not run what waited
+        stopGeneration += 1 // GAR: speech waiting for the hands-free link is dropped
         textToSpeech?.stop()
+        org.stypox.dicio.gar.car.GarHandsFree.speechEnded() // GAR
     }
 
     override val isSpeaking: Boolean
@@ -89,6 +115,8 @@ class AndroidTtsSpeechDevice(private var context: Context, locale: Locale) : Spe
 
     override fun cleanup() {
         utterances.stopped() // GAR: a shut down engine finishes none of them (GarSpeaking)
+        stopGeneration += 1 // GAR
+        org.stypox.dicio.gar.car.GarHandsFree.speechEnded() // GAR
         textToSpeech?.apply {
             shutdown()
             textToSpeech = null
