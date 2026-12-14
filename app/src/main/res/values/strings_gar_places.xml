@@ -124,4 +124,7 @@
     <!-- the text that shares the location; %1$s is a map link -->
     <string name="skill_share_location_message">My location: %1$s</string>
     <string name="skill_share_location_message_approximate">My approximate location: %1$s</string>
+    <!-- the launcher shortcut: the short one fits under an icon on the home screen -->
+    <string name="places_shortcut_work">Go to work</string>
+    <string name="places_shortcut_work_long">Take me to work</string>
 </resources>

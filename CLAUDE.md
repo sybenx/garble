@@ -13,6 +13,8 @@ Read this before changing any skill. These are settled; do not reopen them.
 - Clocking in only works at work: the phone must be near the work place saved in Garble
   ("this is my work"). Otherwise Garble says why and does not clock in (`AtWorkCheck.kt`).
   Clocking out is never checked.
+- That refusal has one button, "Clock in anyway" (or say it): it clocks in right away with no
+  location check and no question, for that one clock-in only. It keeps the role he named.
 - Clocking out also just happens, with no question.
 - Paylocity sign-in: Aaron signs in once; after that Garble signs in by itself in the hidden
   browser. Never make a design that shows him the sign-in page on every clock-in.

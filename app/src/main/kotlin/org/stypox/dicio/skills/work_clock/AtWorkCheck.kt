@@ -12,6 +12,7 @@ import org.stypox.dicio.skills.places.SavedPlaceKind
 import org.stypox.dicio.skills.places.SavedPlaces
 import java.util.Locale
 import kotlin.math.asin
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.pow
@@ -21,7 +22,7 @@ import kotlin.math.sqrt
 /**
  * Clocking in only works at work: the phone has to be near the work place saved in Garble
  * ("this is my work", or the "Home and work" setting). Clocking out and the status are never
- * checked.
+ * checked, and neither is "clock in anyway" ([NotAtWorkOutput]'s button).
  */
 object AtWorkCheck {
 
@@ -37,8 +38,12 @@ object AtWorkCheck {
         data object NoFix : Result
     }
 
-    /** How near counts as at work, before the fix's own uncertainty is added. */
-    const val NEAR_METERS = 250.0
+    /**
+     * How near counts as at work, before the fix's own uncertainty is added. Wide, because the
+     * work point is often only the map's guess for the street address, which can be a few hundred
+     * meters from the door or the yard.
+     */
+    const val NEAR_METERS = 500.0
 
     /** Approximate access is a point within about 2 km, so the uncertainty used when none is given. */
     private const val APPROXIMATE_METERS = 2000.0
@@ -78,11 +83,11 @@ object AtWorkCheck {
         Result.NoFix -> str(R.string.work_clock_location_no_fix, null)
     }
 
-    /** "300 meters", "about 4 miles" */
+    /** "600 meters" (rounded up, so it never sounds near enough), "about 4 miles" */
     fun distance(meters: Double): String {
         val miles = meters / 1609.344
         return when {
-            miles < 0.5 -> "${(meters / 50).toInt().coerceAtLeast(1) * 50} meters"
+            miles < 0.5 -> "${ceil(meters / 50).toInt().coerceAtLeast(1) * 50} meters"
             miles < 10 -> String.format(Locale.US, "%.1f", miles).removeSuffix(".0")
                 .let { if (it == "1") "about a mile" else "about $it miles" }
             else -> "about ${miles.toInt()} miles"

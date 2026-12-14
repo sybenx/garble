@@ -167,6 +167,7 @@ class MainActivity : BaseActivity() {
         // GAR: a launcher shortcut's command, once (not again after a rotation)
         if (savedInstanceState == null) runCommand(intent)
         org.stypox.dicio.skills.work_clock.WorkClockShortcuts.update(this)
+        org.stypox.dicio.skills.places.WorkDirectionsShortcut.add(this)
 
         WakeService.start(this)
         wakeServiceJob?.cancel()
