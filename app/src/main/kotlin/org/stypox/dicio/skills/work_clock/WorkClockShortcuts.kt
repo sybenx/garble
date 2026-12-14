@@ -51,11 +51,13 @@ object WorkClockShortcuts {
         }
     }
 
-    private fun shortcut(
+    /** A shortcut that opens Garble with [command] already running, as if it was said. */
+    internal fun shortcut(
         context: Context, id: String, label: Int, icon: Int, command: String, rank: Int,
+        longLabel: Int = label,
     ): ShortcutInfo = ShortcutInfo.Builder(context, id)
         .setShortLabel(context.getString(label))
-        .setLongLabel(context.getString(label))
+        .setLongLabel(context.getString(longLabel))
         .setIcon(Icon.createWithResource(context, icon))
         .setRank(rank)
         .setIntent(
