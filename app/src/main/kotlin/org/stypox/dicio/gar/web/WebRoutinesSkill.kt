@@ -68,7 +68,8 @@ class WebRoutinesSkill(
             }
             is Input.Run -> if (inputData.id == "clock_in") {
                 // the preloaded "clock me in" routine: only at work, as WorkClockSkill
-                org.stypox.dicio.skills.work_clock.AtWorkCheck.refusal(ctx)?.let { RoutineOutput.Said(it) }
+                org.stypox.dicio.skills.work_clock.AtWorkCheck.refusal(ctx)
+                    ?.let { org.stypox.dicio.skills.work_clock.NotAtWorkOutput(it, role = null) }
                     ?: RoutineOutput.start(ctx, correspondingSkillInfo, yesNo, inputData.id, inputData.routine)
             } else RoutineOutput.start(ctx, correspondingSkillInfo, yesNo, inputData.id, inputData.routine)
             Input.None -> RoutineOutput.Said(ctx.getString(R.string.web_failed))

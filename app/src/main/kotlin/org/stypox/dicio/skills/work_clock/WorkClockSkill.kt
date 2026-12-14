@@ -22,7 +22,7 @@ import org.stypox.dicio.util.getString
  * "clock me in", "clock out", "am I clocked in": the preloaded Paylocity website routines
  * (assets/routines/clock_*.json), with more ways to say them than a routine's one phrase.
  * Clocking in and out just happens, with no "are you sure" question; clocking in only works at
- * work (AtWorkCheck).
+ * work (AtWorkCheck), unless it is "clock in anyway" (also the button on the refusal's card).
  */
 class WorkClockSkill(
     correspondingSkillInfo: WorkClockInfo,
@@ -34,6 +34,9 @@ class WorkClockSkill(
         val id = when (inputData) {
             is WorkClock.ClockIn, is WorkClock.ClockInAs ->
                 return clockIn(ctx, correspondingSkillInfo, yesNoData, (inputData as? WorkClock.ClockInAs)?.role)
+            is WorkClock.ClockInAnyway, is WorkClock.ClockInAnywayAs -> return clockIn(
+                ctx, correspondingSkillInfo, yesNoData, (inputData as? WorkClock.ClockInAnywayAs)?.role, anyway = true,
+            )
             WorkClock.ClockOut -> "clock_out"
             WorkClock.Status -> "clock_status"
             WorkClock.Options -> "clock_options"
@@ -54,18 +57,21 @@ class WorkClockSkill(
         /**
          * "Clock in" alone is Flex and Unallocated; "as driver" replaces the role (WorkClockChoice). Garble
          * asks only when what was said fits several options ("dispatcher"), and then the bare
-         * answer clocks in.
+         * answer clocks in. [anyway] skips the at-work check, for this clock-in only.
          */
         suspend fun clockIn(
             ctx: SkillContext, info: SkillInfo, yesNo: StandardRecognizerData<UtilYesNo>, role: String?,
+            anyway: Boolean = false,
         ): SkillOutput {
-            AtWorkCheck.refusal(ctx)?.let { return RoutineOutput.Said(it) }
+            if (!anyway) {
+                AtWorkCheck.refusal(ctx)?.let { return NotAtWorkOutput(it, role) }
+            }
             val store = PaylocityStore(ctx.android)
             val asked = System.currentTimeMillis()
             val out = start(ctx, "clock_in", role?.let { mapOf("role" to it) }.orEmpty())
             // the punch step asked what to clock in as: take the next thing said as the answer
             return if (store.askedChoiceAt >= asked && out is RoutineOutput.Said) {
-                AskedChoice(out, ChoiceAnswer(info, yesNo))
+                AskedChoice(out, ChoiceAnswer(info, yesNo, anyway))
             } else {
                 out
             }
@@ -84,8 +90,9 @@ class WorkClockSkill(
     }
 
     /** Whatever is said next is the role ("driver", "clock me in as driver"), unless it is a no. */
-    private class ChoiceAnswer(info: SkillInfo, private val yesNo: StandardRecognizerData<UtilYesNo>) :
-        Skill<String?>(info, Specificity.HIGH) {
+    private class ChoiceAnswer(
+        info: SkillInfo, private val yesNo: StandardRecognizerData<UtilYesNo>, private val anyway: Boolean,
+    ) : Skill<String?>(info, Specificity.HIGH) {
         override fun score(ctx: SkillContext, input: String): Pair<Score, String?> {
             val no = yesNo.score(ctx, input).let { (score, r) -> r is UtilYesNo.No && score.scoreIn01Range() > 0.5f }
             val text = input.trim().lowercase().replace(PREFIX, "").trim()
@@ -94,7 +101,7 @@ class WorkClockSkill(
 
         override suspend fun generateOutput(ctx: SkillContext, inputData: String?): SkillOutput =
             if (inputData == null) RoutineOutput.Said(ctx.getString(R.string.work_clock_cancelled))
-            else clockIn(ctx, correspondingSkillInfo, yesNo, inputData)
+            else clockIn(ctx, correspondingSkillInfo, yesNo, inputData, anyway)
 
         companion object {
             private val PREFIX = Regex("^(please )?((clock|punch|sign|check) ?(me )?in )?(at work |for work )?(as |with )?")

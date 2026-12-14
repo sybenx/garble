@@ -7,6 +7,12 @@ clock_in_as:
   - clock|punch|sign|check me? in (at|for)? work? as .role.
   - clockin|punchin|checkin (at|for)? work? as .role.
 
+clock_in_anyway:
+  - clock|punch|sign|check me? in (at|for)? work? anyway|anyways|(any way)
+
+clock_in_anyway_as:
+  - clock|punch|sign|check me? in (at|for)? work? anyway|anyways|(any way) as .role.
+
 clock_out:
   - clock|punch|sign|check me? out (at|for|of)? work?
   - clockout|punchout|checkout (at|for|of)? work?

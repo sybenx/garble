@@ -42,6 +42,18 @@ class AtWorkCheckTest : StringSpec({
             AtWorkCheck.Result.AtWork
     }
 
+    "a street address's map point some way from the door still counts as at work" {
+        // about 280 meters, with a 7 meter fix
+        AtWorkCheck.check(at(fix(40.50252, -111.9, 7f)), saved(SavedPlace("1 Depot Road", WORK, lookedUp = true)),
+            noLookup) shouldBe AtWorkCheck.Result.AtWork
+    }
+
+    "just too far: the distance said is more than what is allowed" {
+        val r = AtWorkCheck.check(at(fix(40.5047, -111.9, 7f)), saved(SavedPlace(null, WORK)), noLookup)
+        r.shouldBeInstanceOf<AtWorkCheck.Result.Away>()
+        AtWorkCheck.distance(r.meters) shouldBe "550 meters"
+    }
+
     "a few miles away: not clocked in, and says how far" {
         val r = AtWorkCheck.check(at(fix(40.56, -111.9)), saved(SavedPlace(null, WORK)), noLookup)
         r.shouldBeInstanceOf<AtWorkCheck.Result.Away>()
@@ -71,7 +83,7 @@ class AtWorkCheckTest : StringSpec({
     }
 
     "distances read naturally" {
-        AtWorkCheck.distance(320.0) shouldBe "300 meters"
+        AtWorkCheck.distance(320.0) shouldBe "350 meters"
         AtWorkCheck.distance(1609.0) shouldBe "about a mile"
         AtWorkCheck.distance(40_000.0) shouldBe "about 24 miles"
     }

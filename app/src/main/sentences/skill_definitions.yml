@@ -88,6 +88,11 @@ skills:
         captures:
           - id: role
             type: string
+      - id: clock_in_anyway
+      - id: clock_in_anyway_as
+        captures:
+          - id: role
+            type: string
       - id: clock_out
       - id: status
       - id: options
