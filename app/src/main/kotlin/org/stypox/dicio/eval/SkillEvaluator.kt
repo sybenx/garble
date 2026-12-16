@@ -144,6 +144,7 @@ class SkillEvaluatorImpl(
                 addErrorInteractionFromPending(event.throwable)
             }
             is InputEvent.Final -> {
+                skillHandler.awaitSkills() // GAR: the first input can come before they are built
                 val event = garFixCommand(event) // GAR: "carl dexter" -> "call dexter"
                 _state.value = _state.value.copy(
                     pendingQuestion = PendingQuestion(
