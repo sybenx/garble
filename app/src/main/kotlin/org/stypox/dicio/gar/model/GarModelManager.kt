@@ -136,7 +136,9 @@ internal suspend fun <E> loadWithContextFor(
 
 /**
  * The context size the last loaded model needed ([loadWithContextFor]), in [file]. Only one model
- * is kept: switching models is rare and costs one more load.
+ * is kept: switching models is rare and costs one more load. The file is in filesDir, not the
+ * cache: when Android cleared the cache, the next cold start loaded twice and, with the saved
+ * prefix gone too, the first command waited past [GarModelManager.LOAD_WAIT_MILLIS] (2026-12-16).
  */
 internal class GarContextSizes(private val file: File) {
     /** The size remembered for [model] (its file and prompt family), or null. */
@@ -200,7 +202,7 @@ class GarModelManager @Inject constructor(
     private val prefixCacheDir = File(context.cacheDir, PREFIX_CACHE_DIR)
     private val downloader = GarModelDownloader(httpClient)
 
-    private val contextSizes = GarContextSizes(File(context.cacheDir, CONTEXT_SIZE_FILE))
+    private val contextSizes = GarContextSizes(File(context.filesDir, CONTEXT_SIZE_FILE))
 
     private val holder = GarEngineHolder<ModelSelection, LoadedModel>(
         scope = scope,
@@ -983,8 +985,11 @@ class GarModelManager @Inject constructor(
         /**
          * How long a command waits for the model to load before the text fallback. A calm load
          * takes about 1.3 s plus the warm-up; one under memory pressure took 17 s on 2026-11-05.
+         * A cold start after Android cleared the cache took over 8 s (two loads and the tool
+         * prefix evaluated anew) and the first command failed after "One moment." while the
+         * second one worked (2026-12-16): once "One moment." is said, waiting beats failing.
          */
-        const val LOAD_WAIT_MILLIS = 8_000L
+        const val LOAD_WAIT_MILLIS = 30_000L
 
         /** A pick is about 1.5 s on the phone (gar/eval/pick); past this the caller goes on without. */
         const val PICK_TIMEOUT_MILLIS = 6_000L
