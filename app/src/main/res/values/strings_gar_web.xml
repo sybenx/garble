@@ -6,6 +6,7 @@
     <string name="web_done">Done</string>
     <string name="web_learn_message">Do it once and Garble watches. Tap Read this, then a part of the page, for Garble to say it back.</string>
     <string name="web_sign_in_message">Sign in, and Garble takes it from there</string>
+    <string name="web_password_change_message">This site asks for a new password. Change it or skip it, and Garble takes it from there.</string>
     <string name="web_show_me_message">Garble could not find %1$s. Show it how, then tap Done.</string>
     <string name="web_learn_start">Show me</string>
     <string name="web_learned">Got it. Say %1$s any time.</string>

@@ -172,7 +172,11 @@ class WebSession private constructor(app: Context) {
         }
     }
 
-    data class PageInfo(val url: String, val signIn: Boolean)
+    /**
+     * [signIn]: the page has a password field. [passwordChange]: it has several, so it asks for a
+     * new password; that is the user's to answer, so nothing on it is recorded or replayed.
+     */
+    data class PageInfo(val url: String, val signIn: Boolean, val passwordChange: Boolean = false)
 
     suspend fun page(): PageInfo {
         val raw = js("window.__gar.page()") ?: return PageInfo("", false)
@@ -181,6 +185,7 @@ class WebSession private constructor(app: Context) {
             PageInfo(
                 o["url"]?.jsonPrimitive?.content.orEmpty(),
                 o["signIn"]?.jsonPrimitive?.content == "true",
+                o["passwordChange"]?.jsonPrimitive?.content == "true",
             )
         } catch (e: Exception) {
             PageInfo("", false)

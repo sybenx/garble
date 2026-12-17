@@ -41,7 +41,9 @@ G.find=function(t){var c;
 function setVal(e,v){if(e.tagName==='SELECT'){e.value=v;}else{var p=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
  Object.getOwnPropertyDescriptor(p,'value').set.call(e,v);}
  e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}
-G.run=function(s){var e=G.find(s.target||{});if(!e)return 'missing';G.busy=true;
+/* a new password asked for (new and confirm, often the old one too): the user's to answer, not a sign-in */
+function changing(){return all('input[type=password]').length>1;}
+G.run=function(s){if(s.optional&&changing())return 'change';var e=G.find(s.target||{});if(!e)return 'missing';G.busy=true;
  try{e.scrollIntoView({block:'center'});
  if(s.do==='click'){if(s.value!=null&&(e.type==='checkbox'||e.type==='radio')&&String(e.checked)===s.value)return 'ok';e.click();return 'ok';}
  if(s.do==='fill'){e.focus();setVal(e,s.value||'');return 'ok';}
@@ -52,9 +54,9 @@ G.show=function(t){var low=t.toLowerCase(),best=null,bl=1e9;
  [].forEach.call(document.querySelectorAll('h1,h2,h3,h4,h5,h6,button,a,span,div,p,section,label'),function(e){
   if(!vis(e))return;var x=txt(e).toLowerCase();if(x.indexOf(low)<0||x.length>=bl)return;best=e;bl=x.length;});
  if(!best)return 'missing';var r=best.getBoundingClientRect();return 'ok:'+Math.round((r.top+window.scrollY)*window.devicePixelRatio)+':'+txt(best);};
-G.page=function(){return JSON.stringify({url:location.href,signIn:all('input[type=password]').length>0});};
+G.page=function(){return JSON.stringify({url:location.href,signIn:all('input[type=password]').length>0,passwordChange:changing()});};
 var REC='a,button,input[type=submit],input[type=button],input[type=checkbox],input[type=radio],label,summary,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[role=checkbox],[onclick]';
-function post(o){if(G.busy)return;o.page=location.host+location.pathname;o.optional=all('input[type=password]').length>0;
+function post(o){if(G.busy||changing())return;o.page=location.host+location.pathname;o.optional=all('input[type=password]').length>0;
  try{GarWeb.post('rec',JSON.stringify(o));}catch(_){}}
 function typed(e){return e&&(e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&/^(text|email|password|number|search|tel|url|)${'$'}/.test((e.getAttribute('type')||'').toLowerCase())));}
 function fill(e){var t=(e.getAttribute('type')||'').toLowerCase();post({do:'fill',target:G.describe(e),value:e.value,secret:t==='password'?'1':null});}
