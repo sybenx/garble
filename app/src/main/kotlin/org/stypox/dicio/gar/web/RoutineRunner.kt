@@ -44,9 +44,14 @@ class RoutineRunner(private val context: Context) {
 
                     "native" -> {
                         val native = NativeStep.ALL[step.name] ?: error("unknown step ${step.name}")
+                        // a page asking for a new password is shown even if the step could already
+                        // run, or the user would never hear of it
+                        val isReady: suspend () -> Boolean = {
+                            native.ready(context, session, since) && !session.page().passwordChange
+                        }
                         // the site often gets its pass by itself in a while; but once it shows its
                         // sign-in, show it to the user at once rather than at the end of the wait
-                        var ready = waitUntilReadyOrSignIn(session) { native.ready(context, session, since) }
+                        var ready = waitUntilReadyOrSignIn(session, ready = isReady)
                         if (!ready) {
                             // a sign-in learned before (the optional steps just before this one)
                             // that came up after they were passed: fill it in, then wait again
@@ -55,13 +60,12 @@ class RoutineRunner(private val context: Context) {
                             if (learnedSignIn.isNotEmpty()) {
                                 Log.d(TAG, "replaying ${learnedSignIn.size} sign-in steps")
                                 learnedSignIn.forEach { perform(session, it, secrets, 4_000) }
-                                ready = waitUntilReadyOrSignIn(session) { native.ready(context, session, since) }
+                                ready = waitUntilReadyOrSignIn(session, ready = isReady)
                             }
                         }
                         if (!ready) {
-                            val learned = help(session, R.string.web_sign_in_message, null, secrets) {
-                                native.ready(context, session, since)
-                            } ?: return Result.Stopped
+                            val learned = help(session, signInMessage(session), null, secrets, isReady)
+                                ?: return Result.Stopped
                             steps.addAll(i, learned); i += learned.size; changed = changed || learned.isNotEmpty()
                         }
                         speech = native.run(context, session, since, step.args + extra) ?: speech
@@ -85,7 +89,7 @@ class RoutineRunner(private val context: Context) {
                         }
                         if (session.page().signIn) {
                             // a sign-in in the way: once the user is through, retry the same step
-                            val learned = help(session, R.string.web_sign_in_message, null, secrets) {
+                            val learned = help(session, signInMessage(session), null, secrets) {
                                 find(session, step)
                             } ?: return Result.Stopped
                             steps.addAll(i, learned); i += learned.size; changed = changed || learned.isNotEmpty()
@@ -133,10 +137,17 @@ class RoutineRunner(private val context: Context) {
         return step.page == null || here.trimEnd('/') == step.page.trimEnd('/')
     }
 
+    private suspend fun signInMessage(session: WebSession): Int =
+        if (session.page().passwordChange) R.string.web_password_change_message
+        else R.string.web_sign_in_message
+
     private suspend fun find(session: WebSession, step: Step): Boolean =
         session.js("window.__gar.find(${WebSession.JSON.encodeToString(Target.serializer(), step.target ?: Target())})?'1':''") == "1"
 
-    /** Runs a page step, waiting up to [waitMs] for its element; null if it never showed up. */
+    /**
+     * Runs a page step, waiting up to [waitMs] for its element; null if it never showed up, or if
+     * it is a learned sign-in step and the page asks for a new password instead ("change").
+     */
     private suspend fun perform(session: WebSession, step: Step, secrets: WebSecrets, waitMs: Long): String? {
         val value = step.secret?.let { secrets[it] } ?: step.value
         val json = WebSession.JSON.encodeToString(Step.serializer(), step.copy(value = value, secret = null))
@@ -145,7 +156,7 @@ class RoutineRunner(private val context: Context) {
             result = session.js("window.__gar.run($json)")
             result != null && result != "missing"
         }
-        if (result == null || result == "missing") return null
+        if (result == null || result == "missing" || result == "change") return null
         if (step.action == "click" || step.action == "submit") {
             delay(600)
             session.settle(quietMs = 1200, maxMs = 15_000)
