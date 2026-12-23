@@ -14,6 +14,8 @@ class WebLearner(private val context: Context) {
             with(RoutineRunner) { recorded.addRecorded(it, secrets) }
         }
         try {
+            session.busy = true
+            WebHostActivity.closeViewer()
             session.load("about:blank")
             val req = WebHostActivity.show(
                 context, WebHostActivity.Mode.Learn, context.getString(R.string.web_learn_message)
@@ -21,6 +23,7 @@ class WebLearner(private val context: Context) {
             if (req.answer.await() != WebHostActivity.Answer.Done) return null
         } finally {
             session.recorder = null
+            session.busy = false
         }
         if (recorded.none { it.action != "open" }) return null
         val routine = Routine(phrase = phrase, steps = recorded.toList())

@@ -14,18 +14,26 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.stypox.dicio.R
 
-/** Shows Garble's browser ([WebSession]) when the user is learning it a task or helping it out. */
+/**
+ * Shows Garble's browser ([WebSession]) when the user is learning it a task, helping it out, or
+ * opened the page from the picture under an answer.
+ */
 class WebHostActivity : ComponentActivity() {
 
-    enum class Mode { Learn, Help }
+    enum class Mode { Learn, Help, View }
     enum class Answer { Done, Cancelled }
 
-    class Request(val mode: Mode, val message: String) {
+    class Request(val mode: Mode, val message: String, val url: String? = null) {
         val answer = CompletableDeferred<Answer>()
         @Volatile var close: (() -> Unit)? = null
     }
@@ -48,7 +56,9 @@ class WebHostActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad / 2)
         }
-        bar.addView(TextView(this).apply { text = req.message; textSize = 16f })
+        if (req.message.isNotEmpty()) {
+            bar.addView(TextView(this).apply { text = req.message; textSize = 16f })
+        }
 
         if (req.mode == Mode.Learn) {
             val address = EditText(this).apply {
@@ -90,9 +100,34 @@ class WebHostActivity : ComponentActivity() {
         root.addView(session.view, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         setContentView(root)
 
+        // keep the bar and the page clear of the status bar, the navigation bar and the keyboard
+        WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = true
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val i = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(i.left, i.top, i.right, i.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        // when viewing, back goes through what the user opened, not through what the routine did
+        var firstPage = 0
+        if (req.mode == Mode.View) {
+            viewer = this
+            firstPage = session.view.copyBackForwardList().currentIndex
+            val old = System.currentTimeMillis() - session.lastLoadAt > STALE_MS
+            if (req.url != null && (old || session.view.url != req.url)) {
+                if (session.view.url != req.url) firstPage++
+                session.view.loadUrl(req.url)
+            }
+        }
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (session.view.canGoBack()) session.view.goBack() else answer(Answer.Cancelled)
+                val back = session.view.canGoBack() &&
+                    (req.mode != Mode.View || session.view.copyBackForwardList().currentIndex > firstPage)
+                if (back) session.view.goBack() else answer(Answer.Cancelled)
             }
         })
     }
@@ -104,16 +139,39 @@ class WebHostActivity : ComponentActivity() {
 
     override fun onDestroy() {
         request?.answer?.complete(Answer.Cancelled)
-        WebSession.current()?.detach()
+        if (viewer === this) viewer = null
+        // not when the page has already moved on to another screen
+        WebSession.current()?.let { if (it.context.baseContext === this) it.detach() }
         super.onDestroy()
     }
 
     companion object {
+        /** After this long the page is loaded again when opened, so it isn't out of date. */
+        private const val STALE_MS = 5 * 60_000L
+
         @Volatile private var current: Request? = null
 
+        /** The activity showing the page in [Mode.View]; main thread only. */
+        private var viewer: WebHostActivity? = null
+
+        /** Opens the page at [url], signed in as the routine was. Not while a routine uses it. */
+        fun view(context: Context, url: String) {
+            if (WebSession.current()?.busy != false) return
+            show(context, Mode.View, "", url)
+        }
+
+        /** Takes the page back from [view], for a routine to use. */
+        suspend fun closeViewer() = withContext(Dispatchers.Main) {
+            viewer?.let {
+                viewer = null
+                WebSession.current()?.detach()
+                it.finish()
+            }
+        }
+
         /** Shows the browser; the caller awaits [Request.answer] or calls [Request.close]. */
-        fun show(context: Context, mode: Mode, message: String): Request {
-            val req = Request(mode, message)
+        fun show(context: Context, mode: Mode, message: String, url: String? = null): Request {
+            val req = Request(mode, message, url)
             current = req
             context.startActivity(
                 Intent(context, WebHostActivity::class.java)

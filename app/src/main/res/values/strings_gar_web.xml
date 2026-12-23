@@ -4,6 +4,8 @@
     <string name="web_read_this">Read this</string>
     <string name="web_thats_it">That\'s it</string>
     <string name="web_done">Done</string>
+    <!-- read out by the screen reader for the picture of the page -->
+    <string name="web_open_page">Open the site</string>
     <string name="web_learn_message">Do it once and Garble watches. Tap Read this, then a part of the page, for Garble to say it back.</string>
     <string name="web_sign_in_message">Sign in, and Garble takes it from there</string>
     <string name="web_show_me_message">Garble could not find %1$s. Show it how, then tap Done.</string>

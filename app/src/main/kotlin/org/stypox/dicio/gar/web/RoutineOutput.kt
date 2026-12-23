@@ -1,5 +1,6 @@
 package org.stypox.dicio.gar.web
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.EntryPointAccessors
 import org.dicio.skill.context.SkillContext
@@ -62,7 +64,7 @@ object RoutineOutput {
         }
 
     /** The answer, with a picture of the page as the routine left it (not stored anywhere). */
-    class Said(val text: String, private val page: android.graphics.Bitmap? = null) : SkillOutput {
+    class Said(val text: String, private val page: RoutineRunner.PagePicture? = null) : SkillOutput {
         override fun getSpeechOutput(ctx: SkillContext) = text
 
         @Composable
@@ -70,12 +72,16 @@ object RoutineOutput {
             Column {
                 Headline(text = text)
                 if (page != null) {
+                    val context = LocalContext.current
                     Spacer(modifier = Modifier.height(8.dp))
                     androidx.compose.foundation.Image(
-                        bitmap = page.asImageBitmap(),
-                        contentDescription = null,
+                        bitmap = page.image.asImageBitmap(),
+                        contentDescription = stringResource(R.string.web_open_page),
                         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
-                            .clip(RoundedCornerShape(12.dp)),
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = page.url != null, role = Role.Button) {
+                                page.url?.let { WebHostActivity.view(context, it) }
+                            },
                         contentScale = ContentScale.Crop,
                         alignment = Alignment.TopCenter,
                     )

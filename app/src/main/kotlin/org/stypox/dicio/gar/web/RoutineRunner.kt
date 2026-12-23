@@ -15,9 +15,12 @@ import org.stypox.dicio.R
  */
 class RoutineRunner(private val context: Context) {
 
+    /** The page as a routine left it, and its address, to open it from the picture. */
+    class PagePicture(val image: android.graphics.Bitmap, val url: String?)
+
     sealed interface Result {
         /** What to say: the native step's answer, the last read step, or "Done". */
-        data class Done(val speech: String, val page: android.graphics.Bitmap? = null) : Result
+        data class Done(val speech: String, val page: PagePicture? = null) : Result
         data object Stopped : Result
         data class Failed(val error: Throwable?) : Result
     }
@@ -32,6 +35,8 @@ class RoutineRunner(private val context: Context) {
         var speech: String? = null
         var i = 0
         try {
+            session.busy = true
+            WebHostActivity.closeViewer()
             while (i < steps.size) {
                 val step = steps[i]
                 Log.d(TAG, "step $i ${step.action} ${step.target?.describe() ?: step.url ?: step.name}")
@@ -114,7 +119,7 @@ class RoutineRunner(private val context: Context) {
                 top = (found?.split(':')?.getOrNull(1)?.toIntOrNull() ?: 0)
                     .coerceAtMost(PICTURE_LAYOUT_HEIGHT - 2000)
             }
-            val picture = session.snapshot(top)
+            val picture = session.snapshot(top)?.let { PagePicture(it, session.address()) }
             session.setHeight(2200)
             return Result.Done(speech ?: context.getString(R.string.web_done_speech), picture)
         } catch (e: CancellationException) {
@@ -123,6 +128,7 @@ class RoutineRunner(private val context: Context) {
             Log.w(TAG, "routine $id failed", e)
             return Result.Failed(e)
         } finally {
+            session.busy = false
             if (changed) RoutineStore(context).save(id, routine.copy(steps = steps))
         }
     }

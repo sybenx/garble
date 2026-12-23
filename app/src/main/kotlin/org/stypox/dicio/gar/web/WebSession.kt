@@ -40,6 +40,9 @@ class WebSession private constructor(app: Context) {
     /** Gets the steps the user takes on the page, while set. */
     @Volatile var recorder: ((Step) -> Unit)? = null
 
+    /** A routine is running or being learned: the page is not free to look at. */
+    @Volatile var busy = false
+
     /** The page's address, readable from any thread. */
     @Volatile var currentUrl: String? = null
         private set
@@ -164,6 +167,9 @@ class WebSession private constructor(app: Context) {
         loading = true
         view.loadUrl(url)
     }
+
+    /** The address as the page itself last set it (single-page sites change it without loading). */
+    suspend fun address(): String? = withContext(Dispatchers.Main) { view.url ?: currentUrl }
 
     /** Waits until no page has loaded for [quietMs] (redirects and single-page apps settle). */
     suspend fun settle(quietMs: Long = 1500, maxMs: Long = 20_000) {
