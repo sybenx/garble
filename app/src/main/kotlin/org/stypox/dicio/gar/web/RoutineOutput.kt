@@ -1,6 +1,6 @@
 package org.stypox.dicio.gar.web
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,7 +79,11 @@ object RoutineOutput {
                         contentDescription = stringResource(R.string.web_open_page),
                         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = page.url != null, role = Role.Button) {
+                            // a long press does nothing: without onLongClick it would count as a tap
+                            .combinedClickable(
+                                enabled = page.url != null, role = Role.Button,
+                                onLongClick = {}, hapticFeedbackEnabled = false,
+                            ) {
                                 page.url?.let { WebHostActivity.view(context, it) }
                             },
                         contentScale = ContentScale.Crop,

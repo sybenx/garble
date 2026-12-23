@@ -5,11 +5,13 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -97,7 +99,9 @@ class WebHostActivity : ComponentActivity() {
 
         session.detach()
         session.context.baseContext = this
-        root.addView(session.view, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        val page = FrameLayout(this)
+        page.addView(session.view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        root.addView(page, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         setContentView(root)
 
         // keep the bar and the page clear of the status bar, the navigation bar and the keyboard
@@ -115,9 +119,10 @@ class WebHostActivity : ComponentActivity() {
         var firstPage = 0
         if (req.mode == Mode.View) {
             viewer = this
+            showWhenNotOpened(session, page)
             firstPage = session.view.copyBackForwardList().currentIndex
             val old = System.currentTimeMillis() - session.lastLoadAt > STALE_MS
-            if (req.url != null && (old || session.view.url != req.url)) {
+            if (req.url != null && (old || session.failed || session.view.url != req.url)) {
                 if (session.view.url != req.url) firstPage++
                 session.view.loadUrl(req.url)
             }
@@ -130,6 +135,35 @@ class WebHostActivity : ComponentActivity() {
                 if (back) session.view.goBack() else answer(Answer.Cancelled)
             }
         })
+    }
+
+    /** Covers Android's own error page, full of codes, when the page can't be opened. */
+    private fun showWhenNotOpened(session: WebSession, page: FrameLayout) {
+        val pad = (24 * resources.displayMetrics.density).toInt()
+        val retry = Button(this).apply {
+            text = getString(R.string.web_try_again)
+            setOnClickListener {
+                isEnabled = false
+                session.view.reload()
+            }
+        }
+        val cover = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(pad, pad, pad, pad)
+            background = window.decorView.background?.constantState?.newDrawable()
+            isClickable = true // touches don't reach the page behind it
+            visibility = View.GONE
+            addView(TextView(context).apply {
+                text = getString(R.string.web_not_opened); textSize = 18f; gravity = Gravity.CENTER
+            })
+            addView(retry, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = pad / 2 })
+        }
+        page.addView(cover, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        session.onOpened = { failed ->
+            cover.visibility = if (failed) View.VISIBLE else View.GONE
+            retry.isEnabled = true
+        }
     }
 
     private fun answer(a: Answer) {

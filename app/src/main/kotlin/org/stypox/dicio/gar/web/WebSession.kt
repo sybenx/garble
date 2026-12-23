@@ -9,6 +9,7 @@ import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -51,6 +52,13 @@ class WebSession private constructor(app: Context) {
         private set
     @Volatile var loading = false
         private set
+
+    /** The last page could not be opened (no connection, no such site); main thread only. */
+    var failed = false
+        private set
+
+    /** Told when a page has opened (false) or could not be opened (true), while set. */
+    var onOpened: ((failed: Boolean) -> Unit)? = null
 
     init {
         // an off-screen page only redraws what it scrolls to when it draws the whole document
@@ -133,8 +141,18 @@ class WebSession private constructor(app: Context) {
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 loading = true
+                failed = false
                 currentUrl = url
                 lastLoadAt = System.currentTimeMillis()
+            }
+
+            override fun onReceivedError(
+                view: WebView, request: WebResourceRequest, error: WebResourceError,
+            ) {
+                if (!request.isForMainFrame) return
+                Log.w(TAG, "page not opened: ${error.errorCode} ${error.description}")
+                failed = true
+                onOpened?.invoke(true)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -143,6 +161,7 @@ class WebSession private constructor(app: Context) {
                 lastLoadAt = System.currentTimeMillis()
                 Log.d(TAG, "page ${url.substringBefore('?')}")
                 view.evaluateJavascript(WebScript.SOURCE, null)
+                if (!failed) onOpened?.invoke(false)
             }
         }
     }
@@ -222,6 +241,7 @@ class WebSession private constructor(app: Context) {
     fun detach() {
         (view.parent as? android.view.ViewGroup)?.removeView(view)
         context.baseContext = appContext
+        onOpened = null
         CookieManager.getInstance().flush()
     }
 
