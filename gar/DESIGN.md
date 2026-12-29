@@ -4666,6 +4666,7 @@ timer.
 | `SCHEDULE_EXACT_ALARM` (`maxSdkVersion` 32) | media | The sleep timer's exact alarm on Android 12, where the user can turn it off (then the alarm is inexact). |
 | `USE_EXACT_ALARM` | media | The sleep timer's exact alarm from Android 13 on, granted at install. Play's policy for it doesn't apply to a sideloaded app on GrapheneOS. |
 | `READ_CALL_LOG` | calls | Who called, missed calls and the numbers to call back (a runtime permission, asked by Dicio before the call log skill runs). |
+| `READ_MEDIA_IMAGES`, `PACKAGE_USAGE_STATS` | screenshots | Which app and version each new screenshot shows, written to `Documents/Screenshot notes` (`GarScreenshotNoteWorker`). Never asked for: it runs only if the user turns both on in Android's settings. |
 | `ANSWER_PHONE_CALLS` | calls | `TelecomManager.acceptRingingCall` and `endCall` (runtime, phone group). |
 | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | places (and weather) | Where am I, "here" for home or work, sharing the location: asked only when one of those runs, precise or approximate as the user picks; weather asks for coarse only after "use my location". `uses-feature` location and GPS with `required="false"`. |
 | `READ_PHONE_STATE` | calls | Whether a call rings or is on (`TelephonyManager.callState`) and the call screen (`showInCallScreen`); `isRinging` would need `MODIFY_PHONE_STATE`. |
