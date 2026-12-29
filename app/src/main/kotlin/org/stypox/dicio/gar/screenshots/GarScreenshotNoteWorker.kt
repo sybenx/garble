@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * GAR. Writes which app each new screenshot shows, and its version, to
@@ -55,10 +56,21 @@ class GarScreenshotNoteWorker(context: Context, params: WorkerParameters) :
         private val HISTORY_MILLIS = TimeUnit.HOURS.toMillis(12)
         private val KEEP_MILLIS = TimeUnit.DAYS.toMillis(30)
 
-        /** Starts watching, if the user allowed it. Called at each start of the app. */
+        /**
+         * Starts watching, if the user allowed it, and catches up on missed screenshots. Called at
+         * each start of the app. The catching up isn't only for the first time: when Android starts
+         * a stopped Garble for a new picture, WorkManager replaces its jobs on startup and the
+         * trigger is lost with the old one, so the work itself never runs.
+         */
         fun start(context: Context) {
-            if (allowed(context)) {
-                enqueue(context, ExistingWorkPolicy.KEEP)
+            if (!allowed(context)) return
+            enqueue(context, ExistingWorkPolicy.KEEP)
+            thread(name = TAG, priority = Thread.MIN_PRIORITY) {
+                try {
+                    writeNotes(context)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Can't write the screenshot notes", e)
+                }
             }
         }
 
@@ -87,6 +99,7 @@ class GarScreenshotNoteWorker(context: Context, params: WorkerParameters) :
             )
         }
 
+        @Synchronized // the start of the app and the work can meet
         private fun writeNotes(context: Context) {
             if (!allowed(context)) return
             val prefs = context.getSharedPreferences("gar_screenshot_notes", Context.MODE_PRIVATE)
