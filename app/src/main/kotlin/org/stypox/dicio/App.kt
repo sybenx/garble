@@ -43,6 +43,10 @@ class App : Application() {
         garTrace("Gar:GarVoiceLog.install") {
             org.stypox.dicio.gar.voicelog.GarVoiceLog.install(this)
         }
+        // GAR: which app each new screenshot shows; does nothing unless the user allowed it
+        garTrace("Gar:GarScreenshotNoteWorker.start") {
+            org.stypox.dicio.gar.screenshots.GarScreenshotNoteWorker.start(this)
+        }
     }
 
     private fun initNotificationChannels() {
