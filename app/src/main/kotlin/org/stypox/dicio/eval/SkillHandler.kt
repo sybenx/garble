@@ -1,6 +1,7 @@
 package org.stypox.dicio.eval
 
 import android.content.Context
+import android.util.Log // GAR
 import androidx.datastore.core.DataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -9,7 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first // GAR
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull // GAR
 import org.dicio.skill.skill.SkillInfo
 import org.stypox.dicio.di.LocaleManager
 import org.stypox.dicio.di.SkillContextImpl
@@ -172,11 +175,22 @@ class SkillHandler @Inject constructor(
     private val _enabledSkillsInfo: MutableStateFlow<List<SkillInfo>?> = MutableStateFlow(null)
     val enabledSkillsInfo: StateFlow<List<SkillInfo>?> = _enabledSkillsInfo
 
-    private val _skillRanker = MutableStateFlow(
-        // an initial dummy value, will be overwritten directly by the launched job
+    // an initial dummy value, will be overwritten directly by the launched job
+    // GAR: kept, so that awaitSkills can tell it from a built one
+    private val emptyRanker =
         SkillRanker(listOf(), fallbackSkillInfoList[0].build(skillContext)!!)
-    )
+    private val _skillRanker = MutableStateFlow(emptyRanker)
     val skillRanker: StateFlow<SkillRanker> = _skillRanker
+
+    /**
+     * GAR: waits until the skills are built after the process started. Until then the ranker has no
+     * skills, and any input would get the text fallback ("Could you repeat?").
+     */
+    suspend fun awaitSkills() {
+        if (!skillRanker.awaitReplaced(emptyRanker, SKILLS_TIMEOUT_MILLIS)) {
+            Log.w(TAG, "The skills were not built in time, matching without them")
+        }
+    }
 
     init {
         scope.launch {
@@ -206,6 +220,9 @@ class SkillHandler @Inject constructor(
     }
 
     companion object {
+        private val TAG = SkillHandler::class.simpleName // GAR
+        private const val SKILLS_TIMEOUT_MILLIS = 10_000L // GAR
+
         fun newForPreviews(context: Context): SkillHandler {
             return SkillHandler(
                 UserSettingsModule.newDataStoreForPreviews(),
@@ -215,3 +232,10 @@ class SkillHandler @Inject constructor(
         }
     }
 }
+
+/**
+ * GAR: waits until the value is no longer [initial] (by identity), at most [timeoutMillis].
+ * @return whether it was replaced in time
+ */
+internal suspend fun <T : Any> StateFlow<T>.awaitReplaced(initial: T, timeoutMillis: Long): Boolean =
+    withTimeoutOrNull(timeoutMillis) { first { it !== initial } } != null
